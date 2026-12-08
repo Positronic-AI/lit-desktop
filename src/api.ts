@@ -1306,3 +1306,29 @@ export async function codexLoginApiKey(apiKey: string, credentialsId: string, sc
     body: JSON.stringify({ api_key: apiKey }),
   }, scope);
 }
+
+// --- First run: a local model (Ollama) ---
+
+export interface OllamaModel { name: string; size_gb: number; label?: string; fits?: boolean; recommended?: boolean }
+export interface OllamaStatus {
+  installed: boolean; running: boolean; models: OllamaModel[];
+  machine: { ram_gb: number | null; vram_gb: number | null };
+  suggestions: OllamaModel[]; command: string;
+  pull: { model: string | null; state: "running" | "done" | "failed" | null; completed: number | null; total: number | null; error: string | null };
+  /** The engine can fetch and run Ollama itself, with no administrator (Linux only). */
+  can_install?: boolean;
+  install?: { state: "running" | "done" | "failed" | null; output: string };
+}
+
+/** null on an engine with no local-model setup (before 2.8.0): the card is not shown. */
+export async function fetchOllama(scope: Scope = activeScope()): Promise<OllamaStatus | null> {
+  try { return await apiFetch<OllamaStatus>("/setup/ollama", undefined, scope); } catch { return null; }
+}
+
+export async function installOllama(scope: Scope = activeScope()): Promise<OllamaStatus> {
+  return apiFetch<OllamaStatus>("/setup/ollama/install", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }, scope);
+}
+
+export async function pullOllamaModel(model: string, scope: Scope = activeScope()): Promise<OllamaStatus> {
+  return apiFetch<OllamaStatus>("/setup/ollama/pull", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model }) }, scope);
+}

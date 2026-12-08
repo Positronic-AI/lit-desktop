@@ -13,6 +13,7 @@ import {
   fetchSetupTools, installSetupTool, apiKeyRefusal, codexLoginApiKey,
   listCredentials, createCredential, setCredentialApiKey,
   fetchModelsWithConstraints, fetchFullAgents, saveAgent,
+  OllamaStatus, fetchOllama, installOllama, pullOllamaModel,
 } from "./api";
 import { brand } from "./brand";
 import { runOAuth, openExternal, openSettings } from "./settings";
@@ -130,6 +131,8 @@ export function mountFirstRun(host: HTMLElement, scope: Scope, onReady: () => vo
   let vendor: VendorCard | null = null;
   let mode: CredMode | null = null;
   let busy = false;
+  let ollama: OllamaStatus | null = null;
+  let localTimer: number | undefined;
 
   host.innerHTML = "";
   const root = el("div", "first-run");
@@ -187,7 +190,143 @@ export function mountFirstRun(host: HTMLElement, scope: Scope, onReady: () => vo
     title("Choose a provider");
     const grid = el("div", "wizard-grid");
     for (const v of VENDORS) grid.appendChild(card(v.product, v.blurb, "", () => { vendor = v; stepMode(); }));
+    if (ollama) grid.appendChild(card("Local model", "Runs on this computer through Ollama. No subscription, and nothing leaves the machine.", "", () => void stepLocal()));
     body.appendChild(grid);
+  };
+
+  // ---- a local model (Ollama): no credential; a program to have and a model to download ----
+
+  const machineLine = (o: OllamaStatus) =>
+    o.machine.vram_gb ? `This computer has a graphics card with ${o.machine.vram_gb} GB of memory.`
+      : o.machine.ram_gb ? `This computer has ${o.machine.ram_gb} GB of memory and no graphics card ${brand.displayName} can see, so answers will be slower.`
+      : "";
+  const gb = (bytes: number | null) => ((bytes || 0) / 1e9).toFixed(1);
+  const progress = (percent?: number) => {
+    const bar = el("div", "fr-progress");
+    const fill = el("div", percent === undefined ? "fr-progress-bar" : "fr-progress-fill");
+    if (percent !== undefined) fill.style.width = `${percent}%`;
+    bar.appendChild(fill);
+    return bar;
+  };
+
+  /** One screen for wherever Ollama is: not here, not running, no model, ready. */
+  const stepLocal = async (refresh = true): Promise<void> => {
+    window.clearTimeout(localTimer);
+    if (refresh) ollama = (await fetchOllama(scope)) ?? ollama;
+    const o = ollama;
+    if (!o || !body.isConnected) return;
+    body.innerHTML = "";
+    title("Local model", () => { window.clearTimeout(localTimer); stepVendor(); });
+    const again = (label = "Check again") => {
+      const b = el("button", "settings-primary-btn", label);
+      b.addEventListener("click", () => void stepLocal());
+      return b;
+    };
+    const later = (ms = 1500) => { localTimer = window.setTimeout(() => void stepLocal(), ms); };
+
+    if (o.install?.state === "running") {
+      const lines = (o.install.output || "").split("\n").map((l) => l.trim()).filter(Boolean);
+      body.append(el("p", "fr-hint", "Getting Ollama…"), progress(), el("p", "fr-hint fr-line", lines[lines.length - 1] || "Starting…"));
+      return later();
+    }
+    if (!o.installed) {
+      body.appendChild(el("p", "fr-state", `Runs on this computer through Ollama, a free program, which is not here yet. ${machineLine(o)}`));
+      if (o.can_install) {
+        body.appendChild(el("p", "fr-hint", `${brand.displayName} can download it into your home folder. No administrator password.`));
+        const get = el("button", "settings-primary-btn", "Get Ollama");
+        get.addEventListener("click", async () => {
+          say("");
+          try { ollama = await installOllama(scope); } catch { say("Ollama could not be installed here."); }
+          void stepLocal(false);
+        });
+        body.appendChild(get);
+        if (o.install?.state === "failed") say("Ollama could not be installed here. Install it from ollama.com, then press Check again.");
+      } else {
+        const row = el("div", "fr-actions");
+        if (/Linux/.test(navigator.userAgent) && o.command) {
+          // Linux without the unpacking tools: Ollama's own installer, which asks for a password.
+          body.appendChild(el("p", "fr-hint", "Ollama's installer asks for your administrator password, so it has to run in a terminal. Paste this there, then press Check again:"));
+          const cmd = el("div", "fr-command");
+          cmd.appendChild(el("code", "fr-cmd", o.command));
+          const copy = el("button", "settings-mini-btn ghost", "Copy");
+          copy.addEventListener("click", () => { navigator.clipboard.writeText(o.command).catch(() => {}); copy.textContent = "Copied"; });
+          cmd.appendChild(copy);
+          body.appendChild(cmd);
+          row.appendChild(again());
+        } else {
+          // Windows and macOS: Ollama is an ordinary app with its own installer.
+          body.appendChild(el("p", "fr-hint", "Install it from ollama.com (a normal installer, a couple of minutes), then come back and press Check again."));
+          const get = el("button", "settings-primary-btn", "Open ollama.com/download ↗");
+          get.addEventListener("click", () => void openExternal("https://ollama.com/download"));
+          const check = again();
+          check.className = "settings-mini-btn";
+          row.append(get, check);
+        }
+        body.appendChild(row);
+      }
+      return;
+    }
+    if (!o.running) {
+      body.append(el("p", "fr-state", "Ollama is installed but not running. Open the Ollama app, then press Check again."), again());
+      return;
+    }
+    if (o.pull.state === "running") {
+      const pct = o.pull.total ? Math.round(100 * (o.pull.completed || 0) / o.pull.total) : 0;
+      body.append(el("p", "fr-hint", `Downloading ${o.pull.model}… ${gb(o.pull.completed)} of ${gb(o.pull.total)} GB`), progress(pct));
+      return later();
+    }
+    if (o.models.length === 0) {
+      body.appendChild(el("p", "fr-state", `✓ Ollama is running. No model downloaded yet. ${machineLine(o)}`));
+      if (o.pull.state === "failed") say(o.pull.error || "The download failed.");
+      let choice = o.suggestions.find((m) => m.recommended)?.name || o.suggestions[0]?.name || "";
+      const go = el("button", "settings-primary-btn");
+      const label = () => { const m = o.suggestions.find((x) => x.name === choice); go.textContent = m ? `Download ${m.name} · ${m.size_gb} GB` : "Download"; };
+      const list = el("div", "fr-models");
+      for (const m of o.suggestions) {
+        const row = el("label", `fr-model${m.fits === false ? " unfit" : ""}`);
+        const radio = document.createElement("input");
+        radio.type = "radio"; radio.name = "fr-ollama-model"; radio.checked = m.name === choice;
+        radio.addEventListener("change", () => { choice = m.name; label(); });
+        row.append(radio, el("span", "", `${m.label || ""} · ${m.name} · ${m.size_gb} GB download`));
+        if (m.recommended) row.appendChild(el("span", "fr-badge ok", "fits this computer best"));
+        if (m.fits === false) row.appendChild(el("span", "fr-badge warn", "more than this computer's memory"));
+        list.appendChild(row);
+      }
+      label();
+      go.addEventListener("click", async () => {
+        if (!choice) return;
+        say("");
+        try { ollama = await pullOllamaModel(choice, scope); } catch { say("The download could not be started."); }
+        void stepLocal(false);
+      });
+      body.append(list, go);
+      return;
+    }
+    const more = o.models.length > 1 ? ` and ${o.models.length - 1} more` : "";
+    body.appendChild(el("p", "fr-state", `✓ Ollama is running with ${o.models[0].name}${more}.`));
+    const go = el("button", "settings-primary-btn", "Start chatting");
+    go.addEventListener("click", () => void startLocal(o.models[0].name));
+    body.appendChild(go);
+  };
+
+  /** A model is here: make the first agent on it and hand over to the channel. */
+  const startLocal = async (model: string): Promise<void> => {
+    if (busy) return;
+    busy = true;
+    say("");
+    body.innerHTML = "";
+    body.appendChild(el("p", "fr-hint", "Setting up your assistant…"));
+    try {
+      if ((await fetchFullAgents(team, scope)).length === 0) {
+        await saveAgent({ id: FIRST_AGENT_ID, name: "Assistant", backend: "ollama", model, temperature: 1.0, heartbeat_enabled: true, mcp_servers: [] }, scope);
+      }
+      busy = false;
+      onReady();
+    } catch {
+      busy = false;
+      say("Your assistant could not be created. Try again.");
+      void stepLocal();
+    }
   };
 
   const modeTitle = (v: VendorCard, m: CredMode) =>
@@ -319,12 +458,14 @@ export function mountFirstRun(host: HTMLElement, scope: Scope, onReady: () => vo
   /** What is already connected (a sign-in that finished before its agent was made). */
   const load = async (): Promise<void> => {
     stepVendor();
-    const [t, creds] = await Promise.all([
+    const [t, creds, o] = await Promise.all([
       fetchSetupTools(scope),
       listCredentials(team, scope).catch(() => [] as Credential[]),
+      fetchOllama(scope),
     ]);
     tools = t;
     if (!root.isConnected) return;
+    if (o && !ollama) { ollama = o; if (!vendor) stepVendor(); }
     connectedEl.innerHTML = "";
     for (const c of creds.filter((x) => !x.is_default && x.status === "authed" && ROUTES[`${x.vendor}/${x.mode}`])) {
       const row = el("div", "fr-connected");
