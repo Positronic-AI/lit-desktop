@@ -3,6 +3,7 @@
 
 import { ask } from "@tauri-apps/plugin-dialog";
 import { COLOR_PRESETS, PRESET_NAMES, getMode, getPreset, setMode, setPreset, type ColorPreset, type ThemeMode } from "./theme";
+import { DENSITIES, WIDTHS, getDensity, getMessageWidth, getToolCallsExpanded, setDensity, setMessageWidth, setToolCallsExpanded } from "./display";
 import {
   restartAllSessions,
   listCredentials, createCredential, updateCredential, deleteCredential,
@@ -175,13 +176,13 @@ function selectSetupConn(c: Connection): void {
   loadSetupTeams();
 }
 
-type SettingsTab = "setup" | "theme" | "mobile";
+type SettingsTab = "setup" | "theme" | "display" | "mobile";
 let activeTab: SettingsTab = "setup";
 
 function renderTabs(): void {
   if (!navEl) return;
   navEl.innerHTML = "";
-  const tabs: [SettingsTab, string][] = [["setup", "Setup"], ["theme", "Theme"], ["mobile", "Mobile"]];
+  const tabs: [SettingsTab, string][] = [["setup", "Setup"], ["theme", "Theme"], ["display", "Display"], ["mobile", "Mobile"]];
   for (const [id, label] of tabs) {
     const item = el("div", `settings-nav-item${id === activeTab ? " active" : ""}`, label);
     item.addEventListener("click", () => {
@@ -197,7 +198,45 @@ function renderTabs(): void {
 function renderActiveTab(): void {
   if (activeTab === "mobile") renderMobileTab();
   else if (activeTab === "theme") renderThemeTab();
+  else if (activeTab === "display") renderDisplayTab();
   else renderSetup();
+}
+
+// Display: the web app's Display section, the parts a desktop chat has.
+function renderDisplayTab(): void {
+  bodyEl.innerHTML = "";
+  const section = el("div", "setup-section");
+  section.appendChild(el("h3", "setup-section-title", "Display"));
+  const body = el("div", "setup-section-body");
+  section.appendChild(body);
+  bodyEl.appendChild(section);
+
+  const choice = <T extends string>(label: string, hint: string, name: string, options: [T, string][], current: T, set: (v: T) => void) => {
+    body.appendChild(el("div", "theme-label", label));
+    const row = el("div", "theme-modes");
+    for (const [id, text] of options) {
+      const b = el("button", `theme-mode${current === id ? " active" : ""}`, text) as HTMLButtonElement;
+      b.dataset.testid = `display-${name}-${id}`;
+      b.addEventListener("click", () => { set(id); renderDisplayTab(); });
+      row.appendChild(b);
+    }
+    body.appendChild(row);
+    body.appendChild(el("div", "display-hint", hint));
+  };
+  choice("Message width", "How wide a conversation runs in a large window.", "width", WIDTHS, getMessageWidth(), setMessageWidth);
+  choice("Density", "How much space sits between messages.", "density", DENSITIES, getDensity(), setDensity);
+
+  body.appendChild(el("div", "theme-label", "Tool calls"));
+  const lab = el("label", "display-check");
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.checked = getToolCallsExpanded();
+  box.dataset.testid = "display-tools-expanded";
+  box.addEventListener("change", () => setToolCallsExpanded(box.checked));
+  lab.appendChild(box);
+  lab.appendChild(el("span", "", "Expand by default"));
+  body.appendChild(lab);
+  body.appendChild(el("div", "display-hint", "List every tool call in a reply without a click. Applies to messages drawn from now on."));
 }
 
 // Theme: the web app's Theme section (mode + color preset), same presets.

@@ -47,6 +47,7 @@ import { syncRemoteAccessPipes } from "./remote-access";
 import "./store-panel";
 import "./browser-panel";
 import { applyTheme, getMode, onThemeChange, setMode } from "./theme";
+import { applyDisplay } from "./display";
 import "dockview-core/dist/styles/dockview.css";
 
 // --- Docking shell (Step 1: chat becomes a dockview panel) ---
@@ -1356,6 +1357,7 @@ function initTheme() {
     wm.setTheme(mode);
   });
   applyTheme();
+  applyDisplay();
   btn?.addEventListener("click", () => setMode(getMode() === "dark" ? "light" : "dark"));
 }
 

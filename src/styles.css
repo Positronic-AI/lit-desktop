@@ -3225,3 +3225,20 @@ body.dv-tab-dragging iframe {
 }
 .theme-dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(128, 128, 128, 0.25); }
 .theme-preset-name { font-size: 12px; padding: 6px 2px 2px; }
+
+/* --- Settings: Display tab, and what it controls --- */
+.display-hint { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
+.display-check { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+[data-message-width="narrow"] { --message-max-width: 600px; }
+[data-message-width="medium"] { --message-max-width: 800px; }
+[data-message-width="wide"] { --message-max-width: 1000px; }
+[data-message-width="full"] { --message-max-width: 100%; }
+/* One centered column: the side padding grows once the panel is wider than the limit. */
+.messages { padding-inline: max(20px, calc((100% - var(--message-max-width, 100%)) / 2)); }
+[data-density="compact"] .messages { gap: 0; }
+[data-density="compact"] .message { line-height: 1.4; }
+[data-density="compact"] .message.assistant { padding: 2px 0; }
+[data-density="compact"] .message.user { padding: 6px 16px; }
+[data-density="comfortable"] .messages { gap: 14px; }
+[data-density="comfortable"] .message { line-height: 1.65; }
+[data-density="comfortable"] .message.user { padding: 14px 22px; }

@@ -9,6 +9,7 @@
 // the dockview panel host, and every element lookup is per-instance
 // (root.querySelector on classes, never document.getElementById).
 
+import { getToolCallsExpanded } from "./display";
 import {
   hostFetch,
   fetchAgents,
@@ -522,7 +523,7 @@ function renderToolGroupEl(group: ToolGroup): HTMLDivElement {
   }
   el.appendChild(body);
 
-  header.addEventListener("click", () => {
+  const flip = () => {
     const isOpen = body.style.display !== "none";
     body.style.display = isOpen ? "none" : "";
     toggle.classList.toggle("open", !isOpen);
@@ -530,7 +531,12 @@ function renderToolGroupEl(group: ToolGroup): HTMLDivElement {
     // Closing restores the mix label; while the group is still working the
     // streaming path owns the label text and re-stamps it on the next tick.
     label.textContent = isOpen && !label.dataset.startedAt ? toolMixLabel(group.tools) : (isOpen ? label.textContent : "");
-  });
+  };
+  header.addEventListener("click", flip);
+  // Settings → Display → "Expand by default": the group starts open, each call
+  // listed, as in the web app. A group still working stays shut (the streaming
+  // path owns its label).
+  if (!hasPending && getToolCallsExpanded()) flip();
 
   return el;
 }
