@@ -341,7 +341,7 @@ function renderSetup(): void {
   // tools-scoping discussion: capability follows agent, authority follows team).
 
   const serversSection = el("div", "setup-section");
-  const serversTitle = el("h3", "setup-section-title", "Connections");
+  const serversTitle = el("h3", "setup-section-title", "Servers");
   serversStatusEl = el("span", "section-status", "");
   serversTitle.appendChild(serversStatusEl);
   serversSection.appendChild(serversTitle);
@@ -401,8 +401,8 @@ function renderSetup(): void {
   banner.append(
     el("span", "scope-banner-note",
       scopeConn.id === "local"
-        ? " — the credentials, models, and agents below live on this computer. Select a connection above to configure a server."
-        : " — the credentials, models, and agents below live on this server, in that team. Select a connection above to configure a different one."),
+        ? " — the credentials, models, and agents below live on this computer. Select a server above to configure it instead."
+        : " — the credentials, models, and agents below live on this server, in that team. Select a server above to configure a different one."),
   );
 
   // Sessions — one recovery action: end every live CLI session on this server
@@ -540,7 +540,7 @@ function renderServers(): void {
   serversStatusEl.className = "section-status ok";
 
   serversRoot.appendChild(
-    el("p", "settings-intro", "A Connection is a LIT server this app can reach. Local is built in; add a connection to work on a remote server too."),
+    el("p", "settings-intro", "A server is a LIT server this app can reach. This computer is built in; add a server to work on a remote one too."),
   );
 
   const list = el("div", "cred-list");
@@ -680,7 +680,7 @@ function renderServers(): void {
   // auth discovery; leaving them blank means "no auth" (e.g. a LAN box).
   // Add-flow opens a focused screen with a Back return — the same pattern as
   // the credential wizard and the agent form. One flow, one screen.
-  const reveal = el("button", "settings-primary-btn", "+ Add connection") as HTMLButtonElement;
+  const reveal = el("button", "settings-primary-btn", "+ Add server") as HTMLButtonElement;
   reveal.addEventListener("click", () => openAddConnection());
   serversRoot.appendChild(reveal);
 }
@@ -696,7 +696,7 @@ function openAddConnection(): void {
   bodyEl.appendChild(back);
 
   const panel = el("div", "cred-wizard");
-  panel.appendChild(el("div", "wizard-step-label", "Add a connection"));
+  panel.appendChild(el("div", "wizard-step-label", "Add a server"));
   panel.appendChild(el("p", "settings-intro", "Paste the server's address — https://app.jov.ai, or http://192.168.1.20:8080 for a box on your network. The server tells the app how to sign in."));
 
   const mkInput = (placeholder: string): HTMLInputElement => {
@@ -715,7 +715,7 @@ function openAddConnection(): void {
   const realmInput = mkInput("Realm (JOV-AI) — optional");
   manual.append(el("p", "settings-intro", "This server did not describe itself — fill these in by hand (blank auth = open LAN box)."), nameInput, authInput, realmInput);
 
-  const add = el("button", "settings-primary-btn", "Add connection") as HTMLButtonElement;
+  const add = el("button", "settings-primary-btn", "Add server") as HTMLButtonElement;
   const err = el("div", "settings-error");
   err.style.display = "none";
 
