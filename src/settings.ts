@@ -186,7 +186,7 @@ function renderTabs(): void {
   if (!navEl) return;
   navEl.innerHTML = "";
   // The web app's order, less the sections this app does not have.
-  const tabs: [SettingsTab, string][] = [["setup", "Setup"], ["connections", "Connections"], ["secrets", "Secrets"], ["mobile", "Mobile"], ["computers", "Computers"], ["theme", "Theme"], ["display", "Display"]];
+  const tabs: [SettingsTab, string][] = [["setup", "System"], ["connections", "Connections"], ["secrets", "Secrets"], ["mobile", "Mobile"], ["computers", "Computers"], ["theme", "Theme"], ["display", "Display"]];
   for (const [id, label] of tabs) {
     const item = el("div", `settings-nav-item${id === activeTab ? " active" : ""}`);
     item.dataset.tab = id;

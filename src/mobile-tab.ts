@@ -38,7 +38,7 @@ export function renderMobileTab(host: HTMLElement, scope: Scope): void {
     host.appendChild(el("div", "theme-label", "Link a phone"));
     if (local) {
       const p = el("p", "settings-intro",
-        "A phone pairs with a server, not with this app. Add a server under Setup and select it; this tab then makes a pairing code for it.");
+        "A phone pairs with a server, not with this app. Add a server under System and select it; this tab then makes a pairing code for it.");
       p.dataset.testid = "mobile-local";
       host.appendChild(p);
       return;
@@ -57,7 +57,7 @@ export function renderMobileTab(host: HTMLElement, scope: Scope): void {
         link = { url: serverMuxUrl(scope), token: p.token };
       } catch (e) {
         note = /AUTH_REQUIRED/.test(String(e))
-          ? `Sign in to ${scope.connection.name} under Setup first.`
+          ? `Sign in to ${scope.connection.name} under System first.`
           : `Could not create a pairing code. ${e instanceof Error ? e.message : e}`;
       }
       minting = false; draw();

@@ -1,6 +1,6 @@
 // Settings → Computers: the web app's section. The computers linked to the
 // server Setup is configuring, whether each is awake, and removing one. The
-// switch that links THIS computer stays on the server's row under Setup.
+// switch that links THIS computer stays on the server's row under System.
 
 import { type Scope, type LinkedHost, listHosts, removeHost, createDeviceLink } from "./api";
 
@@ -52,7 +52,7 @@ export function renderComputersTab(host: HTMLElement, scope: Scope): void {
     host.appendChild(head);
 
     host.appendChild(el("div", "acct-meta", local
-      ? "Showing this computer. To see the computers linked to a server, select that server under Setup."
+      ? "Showing this computer. To see the computers linked to a server, select that server under System."
       : `Showing ${scope.connection.name}.`));
     if (note) host.appendChild(el("div", "acct-note", note));
     if (loading) { host.appendChild(el("div", "acct-empty", "Loading…")); return; }
@@ -93,12 +93,12 @@ export function renderComputersTab(host: HTMLElement, scope: Scope): void {
     if (local) {
       host.appendChild(el("div", "theme-label", "Link this computer"));
       host.appendChild(el("p", "settings-intro",
-        "Computers link to a server, not to this app. Add a server under Setup and turn on Link this computer on its row; channels on that server can then run here."));
+        "Computers link to a server, not to this app. Add a server under System and turn on Link this computer on its row; channels on that server can then run here."));
       return;
     }
     host.appendChild(el("div", "theme-label", "Link a computer"));
     host.appendChild(el("p", "settings-intro",
-      "On the computer, install this app, add this server under Setup, and turn on Link this computer on its row. " +
+      "On the computer, install this app, add this server under System, and turn on Link this computer on its row. " +
       "The link keeps working when the app is closed; turn it off there to disconnect, or remove the computer from the list above."));
     const det = el("details", "computers-cli");
     det.appendChild(el("summary", "", "Command line (servers and administrators)"));
