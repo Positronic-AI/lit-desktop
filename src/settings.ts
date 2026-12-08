@@ -6,6 +6,7 @@ import { COLOR_PRESETS, PRESET_NAMES, getMode, getPreset, setMode, setPreset, ty
 import { DENSITIES, WIDTHS, getDensity, getMessageWidth, getToolCallsExpanded, setDensity, setMessageWidth, setToolCallsExpanded } from "./display";
 import { renderConnectionsTab, renderSecretsTab } from "./accounts";
 import { renderComputersTab } from "./computers-tab";
+import { renderMobileTab } from "./mobile-tab";
 import {
   restartAllSessions,
   listCredentials, createCredential, updateCredential, deleteCredential,
@@ -197,15 +198,15 @@ function renderTabs(): void {
 }
 
 function renderActiveTab(): void {
-  if (activeTab === "mobile") renderMobileTab();
-  else if (activeTab === "theme") renderThemeTab();
+  if (activeTab === "theme") renderThemeTab();
   else if (activeTab === "display") renderDisplayTab();
-  else if (activeTab === "connections" || activeTab === "secrets" || activeTab === "computers") {
+  else if (activeTab === "connections" || activeTab === "secrets" || activeTab === "computers" || activeTab === "mobile") {
     // Like Setup, these act on the server Setup is configuring.
     bodyEl.innerHTML = "";
     const section = el("div", "setup-section");
     bodyEl.appendChild(section);
-    const draw = activeTab === "connections" ? renderConnectionsTab : activeTab === "secrets" ? renderSecretsTab : renderComputersTab;
+    const draw = activeTab === "connections" ? renderConnectionsTab : activeTab === "secrets" ? renderSecretsTab
+      : activeTab === "mobile" ? renderMobileTab : renderComputersTab;
     draw(section, setupScope());
   }
   else renderSetup();
@@ -287,16 +288,6 @@ function renderThemeTab(): void {
     tile(id, name, [c.bg, c.text, c.primary, c.card]);
   }
   body.appendChild(grid);
-}
-
-function renderMobileTab(): void {
-  bodyEl.innerHTML = "";
-  const section = el("div", "setup-section");
-  section.appendChild(el("h3", "setup-section-title", "Mobile"));
-  const root = el("div", "setup-section-body");
-  section.appendChild(root);
-  bodyEl.appendChild(section);
-  renderMobilePairing(root);
 }
 
 /** Panel dispose — closing the tab commits the "done configuring" moment. */
@@ -494,38 +485,6 @@ async function renderModelsLens(): Promise<void> {
       row.append(name, cred);
       modelsRoot.appendChild(row);
     }
-  }
-}
-
-// ---- Mobile access (LAN pairing) ----
-// The sidecar mints the pairing payload; we just show it. Loopback-only on
-// the backend, so this card is the sole place the token becomes visible.
-async function renderMobilePairing(root: HTMLElement): Promise<void> {
-  root.innerHTML = "";
-  const base = "http://127.0.0.1:5000/mux";
-  try {
-    const res = await fetch(`${base}/pairing`);
-    if (!res.ok) throw new Error(String(res.status));
-    const info = (await res.json()) as { url: string; token: string };
-    root.appendChild(
-      el("p", "settings-intro",
-        "Scan from the LIT mobile app (phone on the same wifi) to see your channels there."),
-    );
-    const img = document.createElement("img");
-    img.src = `${base}/pairing/qr.svg`;
-    img.alt = "Mobile pairing QR";
-    img.style.cssText =
-      "width:240px;height:240px;background:#fff;padding:12px;border-radius:8px;display:block;margin:8px 0;";
-    root.appendChild(img);
-    const manual = el("p", "settings-intro",
-      `Manual entry — URL: ${info.url}  ·  Token: ${info.token}`);
-    manual.style.userSelect = "text";
-    root.appendChild(manual);
-  } catch {
-    root.appendChild(
-      el("p", "settings-intro",
-        "Pairing unavailable — backend not running with a LAN token (restart via start.sh, or this build predates mobile access)."),
-    );
   }
 }
 

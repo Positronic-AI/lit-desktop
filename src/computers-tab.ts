@@ -109,7 +109,7 @@ export function renderComputersTab(host: HTMLElement, scope: Scope): void {
     gen.disabled = minting;
     gen.addEventListener("click", async () => {
       minting = true; draw();
-      try { const p = await createDeviceLink(scope); command = `lit link ${(p.url || "").replace(/\/mux\/?$/, "")} ${p.token}`; }
+      try { const p = await createDeviceLink(scope); command = `lit link ${scope.connection.url.replace(/\/+$/, "")} ${p.token}`; }
       catch (e) { note = `Could not create a link token. ${e instanceof Error ? e.message : e}`; }
       minting = false; draw();
       (host.querySelector(".computers-cli") as HTMLDetailsElement | null)?.setAttribute("open", "");
