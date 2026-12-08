@@ -1408,3 +1408,18 @@ export function renameSecret(name: string, to: string, scope: Scope): Promise<Se
 export async function deleteSecret(name: string, scope: Scope): Promise<void> {
   await apiFetch(`/secrets/${encodeURIComponent(name)}`, { method: "DELETE" }, scope);
 }
+
+// --- Computers linked to a home (the web app's Settings → Computers) ---
+export interface LinkedHost {
+  name: string; alive: boolean; linked: boolean; linked_at?: string; last_hello?: string; last_closed?: string;
+}
+export function listHosts(scope: Scope): Promise<{ home: string; hosts: LinkedHost[] }> {
+  return apiFetch("/hosts", undefined, scope);
+}
+export async function removeHost(name: string, scope: Scope): Promise<void> {
+  await apiFetch(`/hosts/${encodeURIComponent(name)}`, { method: "DELETE" }, scope);
+}
+/** A device token for a computer without the desktop app: used once by `lit link`. */
+export function createDeviceLink(scope: Scope): Promise<{ url: string; token: string }> {
+  return apiFetch("/device-link", jsonBody("POST", { name: "computer" }), scope);
+}

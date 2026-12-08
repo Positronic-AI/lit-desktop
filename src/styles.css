@@ -3290,3 +3290,5 @@ body.dv-tab-dragging iframe {
 .secret-field-label { font-size: 12px; color: var(--text-secondary); }
 .secret-kv { display: grid; grid-template-columns: 1fr 2fr auto; gap: 8px; align-items: center; }
 .secret-form > .settings-mini-btn { justify-self: start; }
+.computers-cli { margin-top: 10px; font-size: 13px; }
+.computers-cli summary { cursor: pointer; color: var(--text-secondary); margin-bottom: 8px; }

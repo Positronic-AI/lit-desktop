@@ -5,6 +5,7 @@ import { ask } from "@tauri-apps/plugin-dialog";
 import { COLOR_PRESETS, PRESET_NAMES, getMode, getPreset, setMode, setPreset, type ColorPreset, type ThemeMode } from "./theme";
 import { DENSITIES, WIDTHS, getDensity, getMessageWidth, getToolCallsExpanded, setDensity, setMessageWidth, setToolCallsExpanded } from "./display";
 import { renderConnectionsTab, renderSecretsTab } from "./accounts";
+import { renderComputersTab } from "./computers-tab";
 import {
   restartAllSessions,
   listCredentials, createCredential, updateCredential, deleteCredential,
@@ -177,13 +178,13 @@ function selectSetupConn(c: Connection): void {
   loadSetupTeams();
 }
 
-type SettingsTab = "setup" | "theme" | "display" | "connections" | "secrets" | "mobile";
+type SettingsTab = "setup" | "theme" | "display" | "connections" | "secrets" | "computers" | "mobile";
 let activeTab: SettingsTab = "setup";
 
 function renderTabs(): void {
   if (!navEl) return;
   navEl.innerHTML = "";
-  const tabs: [SettingsTab, string][] = [["setup", "Setup"], ["theme", "Theme"], ["display", "Display"], ["connections", "Connections"], ["secrets", "Secrets"], ["mobile", "Mobile"]];
+  const tabs: [SettingsTab, string][] = [["setup", "Setup"], ["theme", "Theme"], ["display", "Display"], ["connections", "Connections"], ["secrets", "Secrets"], ["computers", "Computers"], ["mobile", "Mobile"]];
   for (const [id, label] of tabs) {
     const item = el("div", `settings-nav-item${id === activeTab ? " active" : ""}`, label);
     item.addEventListener("click", () => {
@@ -200,12 +201,13 @@ function renderActiveTab(): void {
   if (activeTab === "mobile") renderMobileTab();
   else if (activeTab === "theme") renderThemeTab();
   else if (activeTab === "display") renderDisplayTab();
-  else if (activeTab === "connections" || activeTab === "secrets") {
+  else if (activeTab === "connections" || activeTab === "secrets" || activeTab === "computers") {
     // Like Setup, these act on the server Setup is configuring.
     bodyEl.innerHTML = "";
     const section = el("div", "setup-section");
     bodyEl.appendChild(section);
-    (activeTab === "connections" ? renderConnectionsTab : renderSecretsTab)(section, setupScope());
+    const draw = activeTab === "connections" ? renderConnectionsTab : activeTab === "secrets" ? renderSecretsTab : renderComputersTab;
+    draw(section, setupScope());
   }
   else renderSetup();
 }
