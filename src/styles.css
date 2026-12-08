@@ -3087,7 +3087,8 @@ body.dv-tab-dragging iframe {
 
 /* Settings outline rail (VS Code-style scroll-spy nav, not page tabs) */
 .settings-nav { flex: 0 0 160px; padding: 24px 8px 24px 16px; overflow-y: auto; border-right: 1px solid rgba(128, 128, 128, 0.15); }
-.settings-nav-item { padding: 6px 10px; font-size: 13px; opacity: 0.65; cursor: pointer; border-radius: 6px; border-left: 2px solid transparent; }
+.settings-nav-item { display: flex; align-items: center; gap: 10px; padding: 7px 10px; font-size: 13px; opacity: 0.65; cursor: pointer; border-radius: 6px; border-left: 2px solid transparent; }
+.settings-nav-icon { display: inline-flex; flex: 0 0 18px; }
 .settings-nav-item:hover { opacity: 0.9; }
 .settings-nav-item.active { opacity: 1; border-left-color: currentColor; background: rgba(128, 128, 128, 0.08); font-weight: 500; }
 .settings-panel .settings-body { overflow-y: auto; min-width: 0; }

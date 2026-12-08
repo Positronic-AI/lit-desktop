@@ -7,6 +7,7 @@ import { DENSITIES, WIDTHS, getDensity, getMessageWidth, getToolCallsExpanded, s
 import { renderConnectionsTab, renderSecretsTab } from "./accounts";
 import { renderComputersTab } from "./computers-tab";
 import { renderMobileTab } from "./mobile-tab";
+import { SETTINGS_ICONS } from "./settings-icons";
 import {
   restartAllSessions,
   listCredentials, createCredential, updateCredential, deleteCredential,
@@ -184,9 +185,14 @@ let activeTab: SettingsTab = "setup";
 function renderTabs(): void {
   if (!navEl) return;
   navEl.innerHTML = "";
-  const tabs: [SettingsTab, string][] = [["setup", "Setup"], ["theme", "Theme"], ["display", "Display"], ["connections", "Connections"], ["secrets", "Secrets"], ["computers", "Computers"], ["mobile", "Mobile"]];
+  // The web app's order, less the sections this app does not have.
+  const tabs: [SettingsTab, string][] = [["setup", "Setup"], ["connections", "Connections"], ["secrets", "Secrets"], ["mobile", "Mobile"], ["computers", "Computers"], ["theme", "Theme"], ["display", "Display"]];
   for (const [id, label] of tabs) {
-    const item = el("div", `settings-nav-item${id === activeTab ? " active" : ""}`, label);
+    const item = el("div", `settings-nav-item${id === activeTab ? " active" : ""}`);
+    item.dataset.tab = id;
+    const icon = el("span", "settings-nav-icon");
+    icon.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">${SETTINGS_ICONS[id] || ""}</svg>`;
+    item.append(icon, el("span", "", label));
     item.addEventListener("click", () => {
       if (activeTab === id) return;
       activeTab = id;
