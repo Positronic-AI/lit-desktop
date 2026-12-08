@@ -60,6 +60,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { markBusy, clearBusy, watchOrchestration } from "./busy";
 import { renderMarkdown } from "./markdown";
 import { openSettings, runOAuth } from "./settings";
+import { mountFirstRun } from "./first-run";
 import { openTerminal, isTerminalOpen, fitToGrid } from "./terminal";
 import { brand } from "./brand";
 import { getWidgetContexts } from "./widget-context";
@@ -1985,6 +1986,7 @@ export class ChatPanel {
   clearMessages(): void {
     if (!this.root) return; // not mounted (never the case in practice)
     this.messagesEl.innerHTML = "";
+    this.inputArea.style.display = "";   // the welcome hides it (renderOnboarding)
     this.knownMessageIds.clear();
     this.reactionsByMessage.clear();
     this.userIsScrolledUp = false;
@@ -2007,24 +2009,15 @@ export class ChatPanel {
     this.messagesEl.appendChild(wrap);
   }
 
+  /** No agent on this computer yet: the welcome (connect an AI, get an assistant). */
   private renderOnboarding(): void {
     this.clearMessages();
     const wrap = document.createElement("div");
-    wrap.className = "message system";
-    const content = document.createElement("div");
-    content.className = "message-content";
-    const logoHtml = brand.logo ? `<img src="${brand.logo}" alt="${brand.displayName}" class="brand-logo" />` : "";
-    content.innerHTML =
-      logoHtml +
-      `<p><strong>Welcome to ${brand.displayName}.</strong></p>` +
-      "<p>To get started, add a credential (your Claude subscription or an API key) and create an agent.</p>";
-    const btn = document.createElement("button");
-    btn.className = "settings-primary-btn";
-    btn.textContent = "Set up a credential & agent";
-    btn.addEventListener("click", () => openSettings(() => this.onReload?.()));
-    content.appendChild(btn);
-    wrap.appendChild(content);
+    wrap.className = "first-run-host";
     this.messagesEl.appendChild(wrap);
+    // Nothing can answer yet: no composer to type into until an assistant exists.
+    this.inputArea.style.display = "none";
+    mountFirstRun(wrap, this.scope, () => this.onReload?.());
   }
 
   // --- Addressee ("To:") control ---

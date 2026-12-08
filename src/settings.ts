@@ -5,7 +5,7 @@ import { ask } from "@tauri-apps/plugin-dialog";
 import {
   restartAllSessions,
   listCredentials, createCredential, updateCredential, deleteCredential,
-  setCredentialApiKey, fetchBackendStatus, backendForVendorMode,
+  setCredentialApiKey, fetchBackendStatus, backendForVendorMode, apiKeyRefusal, codexLoginApiKey,
   startOAuth, oauthStatus, submitOAuthCode, cancelOAuth,
   fetchFullAgents, getAgent, saveAgent, deleteAgent,
   fetchDefaultPrompt,
@@ -16,6 +16,7 @@ import {
   type Connection, type Scope,
 } from "./api";
 import { setRemoteAccess } from "./remote-access";
+import { ensureTool } from "./first-run";
 import { linkThisComputer, unlinkThisComputer } from "./link-computer";
 import { PoolGroup, PoolEntry, buildModelPool, tupleLabel, attachPoolMenuContent } from "./model-pool";
 
@@ -77,7 +78,7 @@ function el(tag: string, cls?: string, text?: string): HTMLElement {
   return e;
 }
 
-async function openExternal(url: string): Promise<void> {
+export async function openExternal(url: string): Promise<void> {
   try {
     const opener = await import("@tauri-apps/plugin-opener");
     await opener.openUrl(url);
@@ -734,13 +735,26 @@ async function deviceSignIn(
 
 // --- Connections tab -------------------------------------------------------
 
+/** Settings restored at launch asks before the engine answers (it takes up to a
+ *  minute on a cold Windows start); the sections then said "Failed to load" until
+ *  the tab was closed and reopened. Keep asking for a while before saying so. */
+async function untilEngineAnswers<T>(load: () => Promise<T>, stillWanted: () => boolean): Promise<T> {
+  for (let i = 0; ; i++) {
+    try { return await load(); }
+    catch (e) {
+      if (i >= 30 || !stillWanted() || String(e).includes("AUTH_REQUIRED")) throw e;
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+  }
+}
+
 async function renderConnections(): Promise<void> {
   const root = connRoot;
   root.innerHTML = "";
   root.appendChild(el("div", "settings-loading", "Loading…"));
   let creds: Credential[] = [];
   try {
-    creds = await listCredentials(setupScope().team, setupScope());
+    creds = await untilEngineAnswers(() => listCredentials(setupScope().team, setupScope()), () => root.isConnected);
   } catch (e) {
     root.innerHTML = "";
     root.appendChild(el("div", "settings-error", "Failed to load credentials."));
@@ -974,6 +988,17 @@ function openCreateWizard(): void {
       go.setAttribute("disabled", "true");
       err.style.display = "none";
       try {
+        if (isKey) {
+          const refused = await apiKeyRefusal(state.vendor!, keyInput!.value.trim(), setupScope());
+          if (refused) throw new Error(refused);
+        }
+        // The provider's own program has to be on the machine before its sign-in,
+        // or its first message, can work.
+        const toolHost = el("div", "fr-work");
+        panel.appendChild(toolHost);
+        const ready = await ensureTool(toolHost, state.vendor!, state.mode!, setupScope(), () => { toolHost.remove(); go.click(); });
+        if (!ready) { go.textContent = isKey ? "Create & connect" : "Create & sign in"; go.removeAttribute("disabled"); return; }
+        toolHost.remove();
         const cred = await createCredential({ id: slug(name), name, vendor: state.vendor!, mode: state.mode! }, setupScope().team, setupScope());
         // First-run funnel: with zero agents, the only sensible next step after
         // connecting is creating the agent — go straight to that form with the
@@ -987,7 +1012,8 @@ function openCreateWizard(): void {
           renderSetup();
         };
         if (isKey) {
-          await setCredentialApiKey(cred.id!, keyInput!.value.trim());
+          if (state.vendor === "openai") await codexLoginApiKey(keyInput!.value.trim(), cred.id!, setupScope());
+          else await setCredentialApiKey(cred.id!, keyInput!.value.trim(), setupScope().team, setupScope());
           await funnelToAgent();
         } else {
           // subscription → OAuth
@@ -999,7 +1025,8 @@ function openCreateWizard(): void {
       } catch (e) {
         go.textContent = isKey ? "Create & connect" : "Create & sign in";
         go.removeAttribute("disabled");
-        err.textContent = "Could not create the credential.";
+        const why = (e as Error)?.message || "";
+        err.textContent = why && !why.startsWith("API ") && !why.startsWith("AUTH_") ? why : "Could not create the credential.";
         err.style.display = "";
       }
     });
@@ -1036,14 +1063,20 @@ export async function runOAuth(host: HTMLElement, c: Credential, done?: () => vo
   } catch {
     host.innerHTML = "";
     host.appendChild(el("div", "settings-error", "Could not start sign-in."));
+    const back = el("button", "settings-mini-btn ghost", "← Back");
+    back.addEventListener("click", () => (onCancel || renderSetup)());
+    host.appendChild(back);
     return;
   }
   host.innerHTML = "";
   const url = session.oauth_url || session.device_url;
   const box = el("div", "oauth-box");
-  box.appendChild(el("div", "oauth-step", "Step 1 — sign in with the browser tab that opened."));
+  // The page is opened here. The step used to say "the browser tab that opened"
+  // while nothing opened one (Windows newcomer run, 2026-12-07).
+  if (url) void openExternal(url);
+  box.appendChild(el("div", "oauth-step", url ? "Step 1 — sign in on the page that just opened in your browser." : "Step 1 — sign in in your browser."));
   if (url) {
-    const link = el("a", "settings-link", "Open the sign-in page →");
+    const link = el("a", "settings-link", "Page didn't open? Open the sign-in page →");
     (link as HTMLAnchorElement).href = "#";
     link.addEventListener("click", (e) => { e.preventDefault(); openExternal(url); });
     box.appendChild(link);
@@ -1053,8 +1086,13 @@ export async function runOAuth(host: HTMLElement, c: Credential, done?: () => vo
     box.appendChild(el("div", "oauth-device-code", session.device_code));
     // Device flow: poll for completion
     box.appendChild(el("div", "oauth-poll muted", "Waiting for approval…"));
+    let stopped = false;
+    const stop = el("button", "settings-mini-btn ghost", "Cancel");
+    stop.addEventListener("click", () => { stopped = true; cancelOAuth(backend, session!.session_id, scope); (onCancel || renderSetup)(); });
+    box.appendChild(stop);
     host.appendChild(box);
     const poll = async () => {
+      if (stopped || !box.isConnected) return;
       try {
         const s = await oauthStatus(backend, session!.session_id, scope);
         if (s.status === "authenticated") { if (done) done(); return; }
@@ -1184,7 +1222,9 @@ async function renderAgents(): Promise<void> {
   root.appendChild(el("div", "settings-loading", "Loading…"));
   let agents: FullAgent[] = [];
   try {
-    const [a, creds] = await Promise.all([fetchFullAgents(setupScope().team, setupScope()), listCredentials(setupScope().team, setupScope())]);
+    const [a, creds] = await untilEngineAnswers(
+      () => Promise.all([fetchFullAgents(setupScope().team, setupScope()), listCredentials(setupScope().team, setupScope())]),
+      () => root.isConnected);
     agents = a;
     credCache = creds;
     if (!poolCache.length) await refreshPool();

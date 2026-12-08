@@ -1259,3 +1259,50 @@ export async function fetchDefaultPrompt(model = "claude", scope: Scope = active
     return "";
   }
 }
+
+// --- First run: the provider's own program, key check ---
+
+/** A provider's command-line program on the machine the engine runs on (/setup/tools). */
+export interface SetupTool {
+  id: "claude" | "codex" | "antigravity" | "gemini";
+  tool: string;
+  maker: string;
+  installed: boolean;
+  command: string | null;
+  can_install: boolean;
+  install: { state: "running" | "done" | "failed" | null; output: string };
+}
+
+/** Empty on an engine older than 2.8.0: nothing known, nothing offered. */
+export async function fetchSetupTools(scope: Scope = activeScope()): Promise<SetupTool[]> {
+  try { return await apiFetch<SetupTool[]>("/setup/tools", undefined, scope); } catch { return []; }
+}
+
+export async function installSetupTool(toolId: string, scope: Scope = activeScope()): Promise<void> {
+  await apiFetch(`/setup/tools/${toolId}/install`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({}),
+  }, scope);
+}
+
+/** Why the provider refuses a pasted key, or "" (accepted, or it could not be asked). */
+export async function apiKeyRefusal(vendor: Vendor, apiKey: string, scope: Scope = activeScope()): Promise<string> {
+  try {
+    const r = await apiFetch<{ ok: boolean | null; reason?: string }>("/setup/key-check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ vendor, api_key: apiKey }),
+    }, scope);
+    return r.ok === false ? (r.reason || "That key was not accepted.") : "";
+  } catch { return ""; }
+}
+
+/** OpenAI's key runs through Codex, which keeps it itself (not in the credential pool). */
+export async function codexLoginApiKey(apiKey: string, credentialsId: string, scope: Scope = activeScope()): Promise<void> {
+  await apiFetch(`/backends/chatgpt/auth/api-key?credentials_id=${encodeURIComponent(credentialsId)}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ api_key: apiKey }),
+  }, scope);
+}
