@@ -13,7 +13,7 @@
 import { Command as ShellCommand } from "@tauri-apps/plugin-shell";
 import { Connection, authHeaders, ensureFreshToken, hostFetch, setConnectionLinked } from "./api";
 import { brand } from "./brand";
-import { getDeviceName, hasDeviceName } from "./remote-access";
+import { getDeviceName, hasDeviceName } from "./device";
 
 async function runLit(args: string[]): Promise<string> {
   const cmd = ShellCommand.sidecar(`binaries/${brand.sidecarName}`, args);

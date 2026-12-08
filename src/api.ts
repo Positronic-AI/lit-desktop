@@ -185,10 +185,6 @@ export interface Connection {
   token?: string;
   refreshToken?: string;
   tokenExpiresAt?: number; // unix seconds
-  /** Presence v1: this desktop offers remote access via this server (the
-   *  desktop dials OUT and holds the pipe; off by default, instantly
-   *  revocable by closing it). */
-  remoteAccess?: boolean;
   /** Host affinity: this computer is linked to that server as hands for its
    *  channels (`lit link` under the hood: key, tunnel, mounts, always-on). */
   linked?: { name: string; home: string; at: string };
@@ -936,18 +932,6 @@ export async function createChannelWebSocket(channelId: string, scope: Scope = a
   const params = wsAuthParams(conn, await wsTicket(conn));
   params.set("team", scope.team);
   const full = `${wsUrl}/mux/ws/channel/${channelId}?${params.toString()}`;
-  if (useNativeSocket(full)) {
-    return new NativeWebSocketShim(full) as unknown as WebSocket;
-  }
-  return new WebSocket(full);
-}
-
-/** Presence v1: the attach pipe's socket. Same native-shim routing as the
- *  channel WS — the Tauri webview cannot open remote WebSockets directly. */
-export async function createRemoteAttachWebSocket(conn: Connection): Promise<WebSocket> {
-  const wsUrl = conn.url.replace(/^http/, "ws");
-  const params = wsAuthParams(conn, await wsTicket(conn));
-  const full = `${wsUrl}/mux/ws/remote/attach?${params.toString()}`;
   if (useNativeSocket(full)) {
     return new NativeWebSocketShim(full) as unknown as WebSocket;
   }

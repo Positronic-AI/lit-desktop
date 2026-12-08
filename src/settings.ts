@@ -19,7 +19,6 @@ import {
   type Credential, type Vendor, type CredMode, type FullAgent,
   type Connection, type Scope,
 } from "./api";
-import { setRemoteAccess } from "./remote-access";
 import { ensureTool } from "./first-run";
 import { linkThisComputer, unlinkThisComputer } from "./link-computer";
 import { PoolGroup, PoolEntry, buildModelPool, tupleLabel, attachPoolMenuContent } from "./model-pool";
@@ -615,29 +614,8 @@ function renderServers(): void {
     }
     head.append(left, right);
     card.appendChild(head);
-    // Presence v1: offer this desktop to the server's web portal. Only
-    // meaningful on signed-in keycloak connections (the pipe reuses that
-    // identity). The desktop dials out; toggling off closes the pipe now.
+    // Linking needs a signed-in keycloak server (the link reuses that identity).
     if (c.id !== "local" && c.auth === "keycloak" && c.refreshToken && signedInUser(c)) {
-      // The card itself selects the configured connection on click and re-renders
-      // the list. A click on a checkbox inside it would bubble there, the input
-      // would be replaced mid-click, and the browser drops the change event of a
-      // disconnected input — the toggle ticked, unticked and did nothing (porch VM,
-      // 2.5.19/2.5.20, 2026-10-28). Clicks on these rows stay in the rows.
-      const raRow = el("div", "conn-remote-row");
-      raRow.addEventListener("click", (e) => e.stopPropagation());
-      const raLabel = el("label", "conn-remote-label");
-      const raBox = document.createElement("input");
-      raBox.type = "checkbox";
-      raBox.checked = !!c.remoteAccess;
-      raBox.addEventListener("change", () => {
-        setRemoteAccess(c.id, raBox.checked);
-      });
-      raLabel.append(raBox, document.createTextNode(
-        ` Remote access — let me open this desktop's channels from ${c.name}'s web portal`));
-      raRow.appendChild(raLabel);
-      card.appendChild(raRow);
-
       // Host affinity: lend this computer's hands to channels that live on the
       // server. The toggle runs `lit link` / `lit unlink` through the sidecar;
       // the link outlives the app (always-on user services).

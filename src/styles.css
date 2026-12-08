@@ -2846,7 +2846,7 @@ kbd {
 .auth-card-row { display: flex; align-items: center; gap: 10px; }
 .auth-card-text { flex: 1; }
 
-/* Remote access toggle on connection cards (Presence v1) */
+/* Per-server switches on a server card (Link this computer) */
 .conn-remote-row {
   padding: 8px 2px 2px;
   border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent);
