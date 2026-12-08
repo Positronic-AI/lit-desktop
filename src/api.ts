@@ -1332,3 +1332,79 @@ export async function installOllama(scope: Scope = activeScope()): Promise<Ollam
 export async function pullOllamaModel(model: string, scope: Scope = activeScope()): Promise<OllamaStatus> {
   return apiFetch<OllamaStatus>("/setup/ollama/pull", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model }) }, scope);
 }
+
+// --- Connections (accounts signed in to) and Secrets: the web app's
+// services/connections.service.ts, same routes. ---
+
+export type ConnStatus = "authed" | "expiring" | "expired" | "revoked" | "missing";
+export interface ConnBindings { agents: string[]; channels: Record<string, "allow" | "deny"> }
+export interface ConnRow {
+  id: string; provider: string; account: string; app: string; name: string; status: ConnStatus;
+  detail: string | null; checked: string | null; scopes: string[]; bindings: ConnBindings;
+}
+export interface ConnProvider {
+  id: string; title: string; icon: string; app: string; has_check: boolean;
+  scopes?: string[]; auth_uri?: string | null;
+}
+export interface SecretEntry { name: string; note: string; updated: string | null; keys: string[]; value?: Record<string, string> }
+
+const teamQ = (scope: Scope) => `team=${encodeURIComponent(scope.team)}`;
+const jsonBody = (method: string, body: unknown): RequestInit =>
+  ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+export function listConnections(scope: Scope): Promise<{ connections: ConnRow[]; providers: ConnProvider[] }> {
+  return apiFetch(`/connections?${teamQ(scope)}`, undefined, scope);
+}
+export function checkAccountConnection(id: string, scope: Scope): Promise<ConnRow> {
+  return apiFetch(`/connections/${encodeURIComponent(id)}/check?${teamQ(scope)}`, jsonBody("POST", {}), scope);
+}
+export async function checkAllConnections(scope: Scope): Promise<ConnRow[]> {
+  const r = await apiFetch<{ connections: ConnRow[] }>(`/connections/check?${teamQ(scope)}`, jsonBody("POST", {}), scope);
+  return r.connections || [];
+}
+export async function revokeConnection(id: string, scope: Scope): Promise<void> {
+  await apiFetch(`/connections/${encodeURIComponent(id)}?${teamQ(scope)}`, { method: "DELETE" }, scope);
+}
+export async function setConnectionBindings(id: string, bindings: ConnBindings, scope: Scope): Promise<ConnBindings> {
+  const r = await apiFetch<{ bindings: ConnBindings }>(`/connections/${encodeURIComponent(id)}/bindings?${teamQ(scope)}`, jsonBody("PUT", bindings), scope);
+  return r.bindings;
+}
+/** The provider's sign-in address, with the grant to land as a connection. The
+ *  callback is the server's own route, so the redirect goes to wherever this
+ *  app reaches that server (for the local engine, http://127.0.0.1:5000). */
+export async function connectionSignInUrl(provider: ConnProvider, scope: Scope, account?: string | null): Promise<string> {
+  const cfg = await apiFetch<{ clients: Array<{ client_id?: string; auth_uri?: string }> }>(
+    `/apps/oauth/client-config/${encodeURIComponent(provider.app)}?${teamQ(scope)}`, undefined, scope);
+  const client = cfg?.clients?.[0];
+  if (!client?.client_id) throw new Error(`${provider.app} has no sign-in client configured.`);
+  const redirectUri = `${scope.connection.url}/mux/apps/oauth/callback/${provider.app}`;
+  const scopes = provider.scopes || [];
+  const start = await apiFetch<{ state: string }>("/apps/oauth/start", jsonBody("POST", {
+    app_name: provider.app, team: scope.team,
+    extra: { target_type: "connection", provider: provider.id, redirect_uri: redirectUri, client_id: client.client_id, scopes,
+             ...(account ? { account } : {}) },
+  }), scope);
+  const authUri = provider.auth_uri || client.auth_uri;
+  if (!authUri) throw new Error(`${provider.app} declares no sign-in address.`);
+  const params = new URLSearchParams({
+    client_id: client.client_id, redirect_uri: redirectUri, response_type: "code", scope: scopes.join(" "),
+    access_type: "offline", prompt: "consent", state: start.state,
+  });
+  return `${authUri}?${params.toString()}`;
+}
+
+export function listSecrets(scope: Scope): Promise<{ secrets: SecretEntry[]; path: string }> {
+  return apiFetch("/secrets", undefined, scope);
+}
+export function getSecret(name: string, scope: Scope): Promise<SecretEntry> {
+  return apiFetch(`/secrets/${encodeURIComponent(name)}`, undefined, scope);
+}
+export function putSecret(name: string, value: Record<string, string>, note: string, scope: Scope): Promise<SecretEntry> {
+  return apiFetch(`/secrets/${encodeURIComponent(name)}`, jsonBody("PUT", { value, note }), scope);
+}
+export function renameSecret(name: string, to: string, scope: Scope): Promise<SecretEntry> {
+  return apiFetch(`/secrets/${encodeURIComponent(name)}`, jsonBody("PUT", { rename_to: to }), scope);
+}
+export async function deleteSecret(name: string, scope: Scope): Promise<void> {
+  await apiFetch(`/secrets/${encodeURIComponent(name)}`, { method: "DELETE" }, scope);
+}
