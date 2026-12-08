@@ -46,6 +46,7 @@ import { ChatPanel, escapeHtml } from "./chat-panel";
 import { syncRemoteAccessPipes } from "./remote-access";
 import "./store-panel";
 import "./browser-panel";
+import { applyTheme, getMode, onThemeChange, setMode } from "./theme";
 import "dockview-core/dist/styles/dockview.css";
 
 // --- Docking shell (Step 1: chat becomes a dockview panel) ---
@@ -1349,21 +1350,13 @@ function setTerminalOpen(open: boolean) {
 // --- Init ---
 
 function initTheme() {
-  const saved = localStorage.getItem("lit-theme")
-    || (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
-  document.documentElement.setAttribute("data-theme", saved);
   const btn = document.getElementById("theme-toggle");
-  if (btn) {
-    btn.textContent = saved === "dark" ? "☾" : "☀";
-    btn.addEventListener("click", () => {
-      const current = document.documentElement.getAttribute("data-theme");
-      const next = current === "dark" ? "light" : "dark";
-      document.documentElement.setAttribute("data-theme", next);
-      localStorage.setItem("lit-theme", next);
-      btn.textContent = next === "dark" ? "☾" : "☀";
-      wm.setTheme(next);
-    });
-  }
+  onThemeChange((mode) => {
+    if (btn) btn.textContent = mode === "dark" ? "☾" : "☀";
+    wm.setTheme(mode);
+  });
+  applyTheme();
+  btn?.addEventListener("click", () => setMode(getMode() === "dark" ? "light" : "dark"));
 }
 
 async function init() {

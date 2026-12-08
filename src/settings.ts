@@ -2,6 +2,7 @@
 // Ports the web app's credential-pool + agents-lens surfaces to the desktop.
 
 import { ask } from "@tauri-apps/plugin-dialog";
+import { COLOR_PRESETS, PRESET_NAMES, getMode, getPreset, setMode, setPreset, type ColorPreset, type ThemeMode } from "./theme";
 import {
   restartAllSessions,
   listCredentials, createCredential, updateCredential, deleteCredential,
@@ -174,13 +175,13 @@ function selectSetupConn(c: Connection): void {
   loadSetupTeams();
 }
 
-type SettingsTab = "setup" | "mobile";
+type SettingsTab = "setup" | "theme" | "mobile";
 let activeTab: SettingsTab = "setup";
 
 function renderTabs(): void {
   if (!navEl) return;
   navEl.innerHTML = "";
-  const tabs: [SettingsTab, string][] = [["setup", "Setup"], ["mobile", "Mobile"]];
+  const tabs: [SettingsTab, string][] = [["setup", "Setup"], ["theme", "Theme"], ["mobile", "Mobile"]];
   for (const [id, label] of tabs) {
     const item = el("div", `settings-nav-item${id === activeTab ? " active" : ""}`, label);
     item.addEventListener("click", () => {
@@ -195,7 +196,49 @@ function renderTabs(): void {
 
 function renderActiveTab(): void {
   if (activeTab === "mobile") renderMobileTab();
+  else if (activeTab === "theme") renderThemeTab();
   else renderSetup();
+}
+
+// Theme: the web app's Theme section (mode + color preset), same presets.
+function renderThemeTab(): void {
+  bodyEl.innerHTML = "";
+  const section = el("div", "setup-section");
+  section.appendChild(el("h3", "setup-section-title", "Theme"));
+  const body = el("div", "setup-section-body");
+  section.appendChild(body);
+  bodyEl.appendChild(section);
+
+  body.appendChild(el("div", "theme-label", "Mode"));
+  const modes = el("div", "theme-modes");
+  for (const [id, label] of [["light", "☀  Light"], ["dark", "☾  Dark"]] as [ThemeMode, string][]) {
+    const b = el("button", `theme-mode${getMode() === id ? " active" : ""}`, label) as HTMLButtonElement;
+    b.dataset.testid = `theme-mode-${id}`;
+    b.addEventListener("click", () => { setMode(id); renderThemeTab(); });
+    modes.appendChild(b);
+  }
+  body.appendChild(modes);
+
+  body.appendChild(el("div", "theme-label", "Color preset"));
+  const grid = el("div", "theme-presets");
+  const mode = getMode();
+  const tile = (id: ColorPreset | null, name: string, colors: string[]) => {
+    const t = el("button", `theme-preset${getPreset() === id ? " active" : ""}`) as HTMLButtonElement;
+    t.dataset.testid = `theme-preset-${id || "default"}`;
+    const sw = el("div", "theme-swatch");
+    sw.style.background = colors[0];
+    for (const c of colors.slice(1)) { const dot = el("span", "theme-dot"); dot.style.background = c; sw.appendChild(dot); }
+    t.appendChild(sw);
+    t.appendChild(el("div", "theme-preset-name", name));
+    t.addEventListener("click", () => { setPreset(id); renderThemeTab(); });
+    grid.appendChild(t);
+  };
+  tile(null, "Default", mode === "dark" ? ["#282c34", "#abb2bf", "#61afef", "#21252b"] : ["#fafafa", "#383a42", "#4078f2", "#f0f0f0"]);
+  for (const [id, name] of PRESET_NAMES) {
+    const c = COLOR_PRESETS[mode][id];
+    tile(id, name, [c.bg, c.text, c.primary, c.card]);
+  }
+  body.appendChild(grid);
 }
 
 function renderMobileTab(): void {
