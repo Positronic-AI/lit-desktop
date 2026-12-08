@@ -64,6 +64,11 @@ d["mainBinaryName"] = mainbin
 if version:
     d["version"] = version
 d["app"]["windows"][0]["title"] = title
+# Windows: with Tauri's native drag-drop on, WebView2 delivers no HTML5 drag
+# events, so dockview tabs cannot be moved. Off there; main.ts takes OS file
+# drops as HTML5 drops instead.
+if sys.platform in ("win32", "cygwin", "msys"):
+    d["app"]["windows"][0]["dragDropEnabled"] = False
 d["bundle"]["externalBin"] = [f"binaries/{sidecar}"]
 d["bundle"]["targets"] = json.loads(targets)
 d["bundle"]["icon"] = [

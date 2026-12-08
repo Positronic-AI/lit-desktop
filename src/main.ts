@@ -492,6 +492,31 @@ void (async () => {
   }
 })();
 
+// Windows only: the native interception above is switched off in the build
+// (scripts/build-brand.sh, dragDropEnabled false), because WebView2 with it on
+// delivers no HTML5 drag events at all and tabs could not be moved (Ben,
+// 2026-12-08). With it off, an OS file drop arrives as an ordinary HTML5 drop
+// carrying the files themselves. Where the native path is on, these never fire
+// for OS drags, so a file is never staged twice.
+{
+  const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types || []).includes("Files");
+  document.addEventListener("dragover", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    activeChat().showDropOverlay(true);
+  });
+  document.addEventListener("dragleave", (e) => {
+    if (hasFiles(e) && !e.relatedTarget) activeChat().showDropOverlay(false);
+  });
+  document.addEventListener("drop", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    activeChat().showDropOverlay(false);
+    const files = Array.from(e.dataTransfer?.files || []);
+    if (files.length) activeChat().stageFiles(files);
+  });
+}
+
 // Shared browser panel (docs/plans/desktop-shared-browser.md): one panel,
 // focus-or-open, session "default" — the same session the agent's playwright
 // MCP drives via the CDP proxy.

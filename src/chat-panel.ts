@@ -3461,7 +3461,7 @@ export class ChatPanel {
 
   /** Route incoming files: images join the paste-preview flow (3 max), the
    *  rest become attachment chips; oversized files are refused loudly. */
-  private stageFiles(files: File[]): void {
+  stageFiles(files: File[]): void {
     const refused: string[] = [];
     for (const file of files) {
       if (file.size > ChatPanel.MAX_FILE_SIZE) {
