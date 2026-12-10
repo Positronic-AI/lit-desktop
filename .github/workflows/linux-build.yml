@@ -23,7 +23,11 @@ on:
 
 jobs:
   build-linux:
-    runs-on: ubuntu-latest # x86_64-unknown-linux-gnu
+    # Pinned, not ubuntu-latest: the binaries need the build machine's glibc or newer.
+    # ubuntu-latest moved to 26.04 (glibc 2.42) and the 2.6.8 package would not start
+    # on Ubuntu 24.04 LTS ("GLIBC_2.42 not found", 2026-12-10). Build on the oldest
+    # LTS still offered so the package runs there and on everything newer.
+    runs-on: ubuntu-24.04 # x86_64-unknown-linux-gnu
     permissions:
       contents: write
     env:
