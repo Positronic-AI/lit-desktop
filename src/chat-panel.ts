@@ -2706,12 +2706,38 @@ export class ChatPanel {
   private authRequiredCredentialId: string | null | undefined = undefined;
   private pendingStreamAuthRequired: any = null;
 
+  private limitBannerEl: HTMLElement | null = null;
+  private pendingStreamLimitHit: any = null;
+
+  /** The provider refused the reply for want of allowance or money: say which
+   *  credential, and what to do, above the composer (the web app's limit card,
+   *  without its one-click switch: the model picker is right below). */
+  private renderLimitBanner(lim: { credentials_id?: string | null; resets?: string | null; reason?: string } | null): void {
+    this.limitBannerEl?.remove();
+    this.limitBannerEl = null;
+    if (!lim) return;
+    const who = this.currentAgent?.name || "This assistant";
+    const where = lim.credentials_id ? `credential "${lim.credentials_id}"` : "its credential";
+    const el = document.createElement("div");
+    el.className = "auth-banner warn limit-banner";
+    el.setAttribute("data-testid", "limit-banner");
+    el.innerHTML = `<span class="auth-banner-text"></span><button class="auth-banner-btn" data-testid="limit-banner-dismiss">Dismiss</button>`;
+    el.querySelector(".auth-banner-text")!.textContent = lim.reason === "out_of_credit"
+      ? `${who} is on ${where}, which is out of credit. Add credit with the provider, or choose another model below.`
+      : `${who} is on ${where}, which has hit its usage limit${lim.resets ? ` (resets ${lim.resets})` : ""}. Choose another model below, or wait for the reset.`;
+    (el.querySelector(".auth-banner-btn") as HTMLButtonElement).onclick = () => this.renderLimitBanner(null);
+    this.inputArea.parentElement?.insertBefore(el, this.inputArea);
+    this.limitBannerEl = el;
+  }
+
   private maybeAuthRecheck(content: string | undefined | null, meta?: any): void {
     const req = meta?.auth_required;
     if (req && typeof req === "object") {
       this.showAuthRequired(req);
       return;
     }
+    const lim = meta?.limit_hit;
+    if (lim && typeof lim === "object") { this.renderLimitBanner(lim); return; }
     if (content && ChatPanel.AUTH_ERROR_RE.test(content)) void this.checkAgentAuth(true);
   }
 
@@ -3196,6 +3222,7 @@ export class ChatPanel {
           if (!this.streamingEl) this.showTypingIndicator();
           if (typeof data.text === "string" && data.text.trim()) this.showSpinnerLine(data.text);
         } else if (data.type === "stream_start") {
+          this.renderLimitBanner(null);   // a new reply: it says again if the credential is still dry
           this.streamingChannels.add(channelId);
           markBusy(`stream:${channelId}`, `${this.currentChannel?.name || channelId} — agent is replying`);
           this.activeStreamId = data.stream_id || null;
@@ -3212,6 +3239,8 @@ export class ChatPanel {
           this.handleChatAction(data);
         } else if (data.type === "stream_end") {
           this.pendingStreamAuthRequired = data.auth_required || null;
+          // The end is announced twice (the relay's own bare frame follows): keep what the first said.
+          if (data.limit_hit) this.pendingStreamLimitHit = data.limit_hit;
           this.streamingChannels.delete(channelId);
           clearBusy(`stream:${channelId}`);
           this.activeStreamId = null;
@@ -3462,8 +3491,10 @@ export class ChatPanel {
     // mobile wizard) must not outlive the evidence. Re-check, don't just
     // clear: the stream may also have surfaced a NEW auth failure.
     if (this.authBannerEl) void this.checkAgentAuth();
-    else this.maybeAuthRecheck(this.streamingText, this.pendingStreamAuthRequired ? { auth_required: this.pendingStreamAuthRequired } : undefined);
+    else this.maybeAuthRecheck(this.streamingText, this.pendingStreamAuthRequired ? { auth_required: this.pendingStreamAuthRequired }
+      : this.pendingStreamLimitHit ? { limit_hit: this.pendingStreamLimitHit } : undefined);
     this.pendingStreamAuthRequired = null;
+    this.pendingStreamLimitHit = null;
     if (this.streamingEl && this.streamingText) {
       // Re-render with full parsing (tool calls become collapsible sections)
       const parsed = parseMessageContent(this.streamingText);
