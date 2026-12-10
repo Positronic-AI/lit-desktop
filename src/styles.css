@@ -3297,3 +3297,27 @@ body.dv-tab-dragging iframe {
 /* Settings → Mobile */
 .mobile-qr { width: 240px; height: 240px; background: #fff; padding: 12px; border-radius: 8px; display: block; margin: 14px 0 8px; box-sizing: content-box; }
 .mobile-manual { user-select: text; -webkit-user-select: text; word-break: break-all; }
+
+/* Copy button on a code block in a rendered message (markdown.ts), as in the web app. */
+pre.has-code-copy { position: relative; }
+pre.has-code-copy > .code-copy-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 6px;
+  background: rgba(128, 128, 128, 0.18);
+  color: inherit;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+pre.has-code-copy > .code-copy-btn:hover { background: rgba(128, 128, 128, 0.32); }
+pre.has-code-copy > .code-copy-btn:focus-visible { opacity: 1; outline: 2px solid currentColor; outline-offset: 1px; }
+pre.has-code-copy:hover > .code-copy-btn { opacity: 0.85; }
