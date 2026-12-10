@@ -980,7 +980,16 @@ export async function getSafeMode(agentId: string, scope: Scope = activeScope())
   return apiFetch<{ safe_mode: boolean }>(`/agents/${agentId}/safe_mode`, undefined, scope);
 }
 
+/** Pause the assistant (its menu's "Paused"). An engine with Pause (after 2.8.13) holds
+ *  it until Resume, across restarts, and a message sent meanwhile waits. An older engine
+ *  has only the raised hand, which the next message clears. */
 export async function setInterrupt(agentId: string, reason: string, scope: Scope = activeScope()): Promise<void> {
+  try {
+    await apiFetch(`/agents/${agentId}/pause`, { method: "POST" }, scope);
+    return;
+  } catch (err) {
+    if (!String(err).includes("API 404") && !String(err).includes("API 405")) throw err;
+  }
   await apiFetch(`/agents/${agentId}/heartbeat/interrupt`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
