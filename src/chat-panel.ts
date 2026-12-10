@@ -1955,6 +1955,17 @@ export class ChatPanel {
           if (evt.type === "reaction" && evt.channel_id === this.currentChannel?.id && evt.message_id) {
             this.updateMessageReactions(evt.message_id, evt.reactions || []);
           }
+          // Pause or Resume, pressed here, in another window or in the web app.
+          if (evt.event === "agent_pause" && typeof evt.agent_id === "string") {
+            const was = this.agentThrottles[evt.agent_id];
+            if (evt.paused === true && was && was !== "disabled") {
+              this.agentThrottles[evt.agent_id] = "stopped";
+              this.renderAgentTabs();
+            } else if (evt.paused !== true && was === "stopped") {
+              const agent = this.agents.find((a) => a.id === evt.agent_id);
+              if (agent) void this.loadAgentThrottle(agent).then(() => this.renderAgentTabs());
+            }
+          }
         }
       } catch { /* non-JSON frame */ }
     };
@@ -2041,7 +2052,38 @@ export class ChatPanel {
    * "To:" pill at the head of the composer row, rendered by renderAgentInfo.
    * Kept as an alias so the existing call sites re-render the row unchanged.
    */
+  private pausedBannerEl: HTMLDivElement | null = null;
+
+  /** The assistant this chat talks to is paused: say so above the composer, with the
+   *  way out, as the web app does. A paused assistant otherwise only looks silent. */
+  private renderPausedBanner(): void {
+    const agent = this.currentAgent;
+    const paused = !!agent && this.agentThrottles[agent.id] === "stopped";
+    const name = agent ? agent.name || agent.id : "";
+    this.messageInput.placeholder = paused
+      ? `${name} is paused. Your message will wait until you resume it.`
+      : "Type your message here...";
+    if (!paused || !agent) {
+      this.pausedBannerEl?.remove();
+      this.pausedBannerEl = null;
+      return;
+    }
+    if (!this.pausedBannerEl) {
+      const el = document.createElement("div");
+      el.className = "auth-banner warn paused-banner";
+      el.dataset.testid = "agent-paused-banner";
+      el.innerHTML = `<span class="auth-banner-text"></span><button class="auth-banner-btn" data-testid="agent-resume">Resume</button>`;
+      this.inputArea.parentElement?.insertBefore(el, this.inputArea);
+      this.pausedBannerEl = el;
+    }
+    this.pausedBannerEl.querySelector(".auth-banner-text")!.textContent =
+      `${name} is paused. Messages you send will wait until you resume it.`;
+    (this.pausedBannerEl.querySelector(".auth-banner-btn") as HTMLButtonElement).onclick =
+      () => void this.applyThrottle(agent, "enabled");
+  }
+
   private renderAgentTabs(): void {
+    this.renderPausedBanner();
     this.renderAgentInfo();
   }
 
