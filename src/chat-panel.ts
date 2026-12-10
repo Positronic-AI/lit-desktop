@@ -208,6 +208,8 @@ function getParamPreview(name: string, input: Record<string, unknown>): string {
   return "";
 }
 
+const LEGACY_TOOL_RE = /(?<!`)\[TOOL_START\]🔧 Tool:/g;
+
 function hasToolDelimiters(content: string): boolean {
   if (content.includes("\x02TOOLJSON")) return true;
   if (content.includes("[THINKING]")) return true;
@@ -269,11 +271,17 @@ function parseMessageContent(raw: string): ParsedContent {
     const jsonStart = content.indexOf("\x02TOOLJSON", currentPos);
     const resultStart = content.indexOf("[TOOL_RESULT]", currentPos);
     const thinkingStart = content.indexOf("[THINKING]", currentPos);
+    // The older marker, still written by the Gemini and Claude-API backends:
+    // [TOOL_START]🔧 Tool: name\n   key: value[TOOL_END]. Shown as raw text until 12/10.
+    LEGACY_TOOL_RE.lastIndex = currentPos;
+    const legacyMatch = LEGACY_TOOL_RE.exec(content);
+    const legacyStart = legacyMatch ? legacyMatch.index : -1;
 
     const candidates = [
       { pos: jsonStart, type: "json" as const },
       { pos: resultStart, type: "result" as const },
       { pos: thinkingStart, type: "thinking" as const },
+      { pos: legacyStart, type: "legacy" as const },
     ].filter((c) => c.pos !== -1).sort((a, b) => a.pos - b.pos);
 
     if (candidates.length === 0) {
@@ -341,6 +349,30 @@ function parseMessageContent(raw: string): ParsedContent {
         }
       }
       currentPos = jsonEnd + 1;
+    } else if (next.type === "legacy") {
+      const bodyStart = next.pos + "[TOOL_START]".length;
+      const end = content.indexOf("[TOOL_END]", bodyStart);
+      if (end === -1) break;
+      const lines = content.slice(bodyStart, end).split("\n");
+      const toolName = lines[0].replace(/^🔧 Tool:\s*/, "").trim() || "Unknown";
+      const toolInput: Record<string, unknown> = {};
+      let lastKey = "";
+      for (const line of lines.slice(1)) {
+        const m = /^ {1,4}([A-Za-z_][\w-]*): ?(.*)$/.exec(line);
+        if (m) { lastKey = m[1]; toolInput[lastKey] = m[2]; }
+        else if (lastKey) toolInput[lastKey] = `${toolInput[lastKey]}\n${line}`;   // a value that ran over lines
+      }
+      const description = typeof toolInput.description === "string" ? toolInput.description.trim() : "";
+      const tool: ToolCall = {
+        name: toolName,
+        iconSvg: getToolIcon(toolName),
+        paramPreview: getParamPreview(toolName, toolInput),
+        params: Object.entries(toolInput).map(([key, value]) => ({ key, value: String(value) })),
+        title: description || undefined,
+      };
+      pendingToolCalls.push(tool);
+      rawParts.push({ type: "tool", tool });
+      currentPos = end + "[TOOL_END]".length;
     } else if (next.type === "result") {
       const resultEnd = content.indexOf("[/TOOL_RESULT]", next.pos + "[TOOL_RESULT]".length);
       if (resultEnd === -1) break;
