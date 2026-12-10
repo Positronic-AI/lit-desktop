@@ -501,18 +501,34 @@ void (async () => {
 // for OS drags, so a file is never staged twice.
 {
   const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types || []).includes("Files");
+  // The overlay lives only while dragover keeps arriving (the browser repeats
+  // it for as long as a drag is over the page). A drag that ends with no
+  // dragleave and no drop (released outside, cancelled, focus taken by another
+  // window) used to leave the overlay up for good (Ben, Windows VM, 2026-12-10).
+  let overlayTimer: number | undefined;
+  let overlayChat: ReturnType<typeof activeChat> | null = null;
+  const hideOverlay = () => {
+    window.clearTimeout(overlayTimer);
+    overlayChat?.showDropOverlay(false);
+    overlayChat = null;
+  };
   document.addEventListener("dragover", (e) => {
     if (!hasFiles(e)) return;
     e.preventDefault();
-    activeChat().showDropOverlay(true);
+    const chat = activeChat();
+    if (overlayChat && overlayChat !== chat) overlayChat.showDropOverlay(false);
+    overlayChat = chat;
+    chat.showDropOverlay(true);
+    window.clearTimeout(overlayTimer);
+    overlayTimer = window.setTimeout(hideOverlay, 1200);
   });
   document.addEventListener("dragleave", (e) => {
-    if (hasFiles(e) && !e.relatedTarget) activeChat().showDropOverlay(false);
+    if (hasFiles(e) && !e.relatedTarget) hideOverlay();
   });
   document.addEventListener("drop", (e) => {
     if (!hasFiles(e)) return;
     e.preventDefault();
-    activeChat().showDropOverlay(false);
+    hideOverlay();
     const files = Array.from(e.dataTransfer?.files || []);
     if (files.length) activeChat().stageFiles(files);
   });
