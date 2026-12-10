@@ -2,7 +2,7 @@
 // Ports the web app's credential-pool + agents-lens surfaces to the desktop.
 
 import { ask } from "@tauri-apps/plugin-dialog";
-import { COLOR_PRESETS, PRESET_NAMES, getMode, getPreset, setMode, setPreset, type ColorPreset, type ThemeMode } from "./theme";
+import { COLOR_PRESETS, DEFAULT_COLORS, PRESET_NAMES, activeColors, clearCustom, getCustom, getMode, getPreset, setCustomColor, setMode, setPreset, type ColorPreset, type Five, type ThemeMode } from "./theme";
 import { DENSITIES, WIDTHS, getDensity, getMessageWidth, getToolCallsExpanded, setDensity, setMessageWidth, setToolCallsExpanded } from "./display";
 import { renderConnectionsTab, renderSecretsTab } from "./accounts";
 import { renderComputersTab } from "./computers-tab";
@@ -277,8 +277,9 @@ function renderThemeTab(): void {
   body.appendChild(el("div", "theme-label", "Color preset"));
   const grid = el("div", "theme-presets");
   const mode = getMode();
+  const custom = getCustom();
   const tile = (id: ColorPreset | null, name: string, colors: string[]) => {
-    const t = el("button", `theme-preset${getPreset() === id ? " active" : ""}`) as HTMLButtonElement;
+    const t = el("button", `theme-preset${!custom && getPreset() === id ? " active" : ""}`) as HTMLButtonElement;
     t.dataset.testid = `theme-preset-${id || "default"}`;
     const sw = el("div", "theme-swatch");
     sw.style.background = colors[0];
@@ -288,12 +289,45 @@ function renderThemeTab(): void {
     t.addEventListener("click", () => { setPreset(id); renderThemeTab(); });
     grid.appendChild(t);
   };
-  tile(null, "Default", mode === "dark" ? ["#282c34", "#abb2bf", "#61afef", "#21252b"] : ["#fafafa", "#383a42", "#4078f2", "#f0f0f0"]);
+  const d = DEFAULT_COLORS[mode];
+  tile(null, "Default", [d.bg, d.text, d.primary, d.card]);
   for (const [id, name] of PRESET_NAMES) {
     const c = COLOR_PRESETS[mode][id];
     tile(id, name, [c.bg, c.text, c.primary, c.card]);
   }
   body.appendChild(grid);
+
+  // Custom colors: the web app's six, same names. Changing one replaces the preset.
+  const head = el("div", "theme-label", "Custom colors");
+  if (custom) {
+    head.appendChild(el("span", "theme-custom-active", "Active"));
+    const clear = el("button", "theme-custom-clear", "Clear") as HTMLButtonElement;
+    clear.dataset.testid = "theme-custom-clear";
+    clear.addEventListener("click", () => { clearCustom(); renderThemeTab(); });
+    head.appendChild(clear);
+  }
+  body.appendChild(head);
+  const now = activeColors();
+  const pickers = el("div", "theme-custom-grid");
+  const fields: [keyof Five, string][] = [["bg", "Background"], ["text", "Text"], ["primary", "Accent"],
+    ["card", "Cards"], ["code", "Code"], ["userBubbleText", "My Bubble Text"]];
+  for (const [key, label] of fields) {
+    const value = now[key] || getComputedStyle(document.documentElement).getPropertyValue("--user-bubble-text").trim() || "#ffffff";
+    const item = el("div", "theme-custom-item");
+    item.appendChild(el("label", "", label));
+    const row = el("div", "theme-custom-row");
+    const pick = document.createElement("input"); pick.type = "color"; pick.value = value; pick.dataset.testid = `theme-custom-${key}`;
+    const hex = document.createElement("input"); hex.type = "text"; hex.maxLength = 7; hex.value = value; hex.className = "theme-custom-hex";
+    hex.dataset.testid = `theme-custom-${key}-hex`;
+    // Dragging in the picker repaints live; the tab is redrawn only when the picker closes, so it stays open.
+    pick.addEventListener("input", () => { if (setCustomColor(key, pick.value)) hex.value = pick.value; });
+    pick.addEventListener("change", () => renderThemeTab());
+    hex.addEventListener("change", () => { if (setCustomColor(key, hex.value)) renderThemeTab(); else hex.value = pick.value; });
+    row.appendChild(pick); row.appendChild(hex);
+    item.appendChild(row);
+    pickers.appendChild(item);
+  }
+  body.appendChild(pickers);
 }
 
 /** Panel dispose — closing the tab commits the "done configuring" moment. */

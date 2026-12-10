@@ -8,7 +8,7 @@ export type ColorPreset =
   | "solarized" | "dracula" | "nord" | "gruvbox" | "onedark"
   | "github" | "catppuccin" | "tokyonight" | "terminal";
 
-interface Five { bg: string; text: string; primary: string; card: string; code: string }
+export interface Five { bg: string; text: string; primary: string; card: string; code: string; userBubbleText?: string }
 
 export const PRESET_NAMES: [ColorPreset, string][] = [
   ["solarized", "Solarized"], ["dracula", "Dracula"], ["nord", "Nord"], ["gruvbox", "Gruvbox"],
@@ -43,6 +43,7 @@ export const COLOR_PRESETS: Record<ThemeMode, Record<ColorPreset, Five>> = {
 
 const MODE_KEY = "lit-theme";
 const PRESET_KEY = "lit-color-preset";
+const CUSTOM_KEY = "custom-colors";   // the web app's key and shape
 const VARS = [
   "--bg-primary", "--bg-secondary", "--bg-tertiary", "--bg-input", "--text-primary", "--text-secondary",
   "--text-muted", "--accent", "--accent-hover", "--border", "--channel-active", "--message-bg", "--code-bg",
@@ -87,7 +88,7 @@ export function derive(c: Five): Record<string, string> {
     "--code-bg": contrast(c.code, c.text) >= 3 ? c.code : c.card,
     "--scrollbar-thumb": border,
     "--user-bubble": c.primary,
-    "--user-bubble-text": contrast(c.primary, "#ffffff") >= contrast(c.primary, "#111111") ? "#ffffff" : "#111111",
+    "--user-bubble-text": c.userBubbleText || (contrast(c.primary, "#ffffff") >= contrast(c.primary, "#111111") ? "#ffffff" : "#111111"),
   };
 }
 
@@ -106,6 +107,37 @@ export function getPreset(): ColorPreset | null {
   return p && p in COLOR_PRESETS.dark ? (p as ColorPreset) : null;
 }
 
+const HEX = /^#[0-9a-f]{6}$/i;
+/** The person's own colors, when set. They take the place of a preset, as in the web app. */
+export function getCustom(): Five | null {
+  try {
+    const c = JSON.parse(read(CUSTOM_KEY) || "null");
+    if (!c || !["bg", "text", "primary", "card", "code"].every((k) => HEX.test(c[k] || ""))) return null;
+    return { bg: c.bg, text: c.text, primary: c.primary, card: c.card, code: c.code,
+             ...(HEX.test(c.userBubbleText || "") ? { userBubbleText: c.userBubbleText } : {}) };
+  } catch { return null; }
+}
+/** The five colors now painted: custom, else the preset, else the Default tile's for this mode. */
+export function activeColors(): Five {
+  const mode = getMode(), preset = getPreset();
+  return getCustom() || (preset ? COLOR_PRESETS[mode][preset] : DEFAULT_COLORS[mode]);
+}
+export const DEFAULT_COLORS: Record<ThemeMode, Five> = {
+  light: { bg: "#fafafa", text: "#383a42", primary: "#4078f2", card: "#f0f0f0", code: "#e5e5e6" },
+  dark: { bg: "#282c34", text: "#abb2bf", primary: "#61afef", card: "#21252b", code: "#1e2127" },
+};
+/** Change one color. Starts from what is on screen, and clears the preset. A value that is not #rrggbb is ignored. */
+export function setCustomColor(key: keyof Five, value: string): boolean {
+  const v = value.trim().toLowerCase();
+  if (!HEX.test(v)) return false;
+  const next = { ...activeColors(), [key]: v };
+  write(PRESET_KEY, null);
+  write(CUSTOM_KEY, JSON.stringify(next));
+  applyTheme();
+  return true;
+}
+export function clearCustom(): void { write(CUSTOM_KEY, null); applyTheme(); }
+
 const listeners = new Set<(mode: ThemeMode) => void>();
 /** Called after every change (mode or preset) with the mode now in force. */
 export function onThemeChange(fn: (mode: ThemeMode) => void): void { listeners.add(fn); }
@@ -117,8 +149,9 @@ export function applyTheme(): void {
   root.setAttribute("data-theme", mode);
   const preset = getPreset();
   for (const v of VARS) root.style.removeProperty(v);
-  if (preset) for (const [k, v] of Object.entries(derive(COLOR_PRESETS[mode][preset]))) root.style.setProperty(k, v);
+  const colors = getCustom() || (preset ? COLOR_PRESETS[mode][preset] : null);
+  if (colors) for (const [k, v] of Object.entries(derive(colors))) root.style.setProperty(k, v);
   listeners.forEach((fn) => fn(mode));
 }
 export function setMode(mode: ThemeMode): void { write(MODE_KEY, mode); applyTheme(); }
-export function setPreset(preset: ColorPreset | null): void { write(PRESET_KEY, preset); applyTheme(); }
+export function setPreset(preset: ColorPreset | null): void { write(CUSTOM_KEY, null); write(PRESET_KEY, preset); applyTheme(); }

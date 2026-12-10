@@ -3321,3 +3321,13 @@ pre.has-code-copy > .code-copy-btn {
 pre.has-code-copy > .code-copy-btn:hover { background: rgba(128, 128, 128, 0.32); }
 pre.has-code-copy > .code-copy-btn:focus-visible { opacity: 1; outline: 2px solid currentColor; outline-offset: 1px; }
 pre.has-code-copy:hover > .code-copy-btn { opacity: 0.85; }
+
+/* Theme tab: custom colors */
+.theme-custom-active { margin-left: 10px; padding: 1px 8px; border-radius: 10px; font-size: 11px; color: var(--accent); background: var(--channel-active); }
+.theme-custom-clear { margin-left: 10px; background: none; border: none; color: var(--accent); font-size: 12px; cursor: pointer; padding: 0; }
+.theme-custom-clear:hover { text-decoration: underline; }
+.theme-custom-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px 16px; }
+.theme-custom-item label { display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.theme-custom-row { display: flex; align-items: center; gap: 8px; }
+.theme-custom-row input[type="color"] { width: 36px; height: 30px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: none; cursor: pointer; }
+.theme-custom-hex { width: 90px; padding: 5px 8px; font-family: var(--font-mono, monospace); font-size: 12px; color: var(--text-primary); background: var(--bg-input); border: 1px solid var(--border); border-radius: 6px; }
