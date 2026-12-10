@@ -15,6 +15,9 @@ on:
       lib_version:
         description: "positronic-lit wheel version (blank/latest -> newest published)"
         default: "latest"
+      lib_run:
+        description: "QA only: a positronic-lit Build Wheels run id; installs that run's Windows cp312 wheel instead of a published one"
+        default: ""
       version:
         description: "Version override (blank -> auto 2.0.<run number>)"
         default: ""
@@ -75,12 +78,20 @@ jobs:
           # install.py prints a box-drawing banner; force UTF-8 so its stdout
           # doesn't crash under the Windows runner's default cp1252 codec.
           PYTHONUTF8: "1"
+          GH_TOKEN: ${{ secrets.LIT_LIB_TOKEN }}
         run: |
           python -m pip install --upgrade pip pyinstaller
           # Install the compiled backend from the PUBLIC releases (no lit-lib source).
           curl -fsSL -o install.py https://github.com/Positronic-AI/lit-releases/releases/latest/download/install.py
           VER="${{ inputs.lib_version }}"
-          if [ -n "$VER" ] && [ "$VER" != "latest" ]; then
+          RUN="${{ inputs.lib_run }}"
+          if [ -n "$RUN" ]; then
+            # A test package: the unreleased wheel one Build Wheels run produced.
+            if [ "${{ inputs.publish }}" != "false" ]; then echo "lib_run is for QA builds: set publish=false"; exit 1; fi
+            gh run download "$RUN" -R Positronic-AI/positronic-lit -n wheels-windows-latest-AMD64-cp312 -D testwheel
+            ls -la testwheel
+            python -m pip install testwheel/*.whl
+          elif [ -n "$VER" ] && [ "$VER" != "latest" ]; then
             python install.py --version "$VER"
           else
             python install.py
