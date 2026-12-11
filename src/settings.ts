@@ -642,10 +642,11 @@ function renderServers(): void {
       lkBox.addEventListener("change", async () => {
         lkBox.disabled = true;
         const linking = lkBox.checked;
-        linkStatusByConn.set(c.id, { text: linking ? "Linking… installing the hands service on this computer (about half a minute)." : "Unlinking…", error: false });
+        linkStatusByConn.set(c.id, { text: linking ? "Linking…" : "Unlinking…", error: false });
         showStatus(linkStatusByConn.get(c.id)!.text, false, true);
         try {
-          if (linking) await linkThisComputer(c); else await unlinkThisComputer(c);
+          if (linking) await linkThisComputer(c, (text) => { linkStatusByConn.set(c.id, { text, error: false }); showStatus(text, false, true); });
+          else await unlinkThisComputer(c);
           const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
           linkStatusByConn.set(c.id, { text: linking ? `Linked at ${now}. Channels on ${c.name} can now run here.` : `Unlinked at ${now}.`, error: false });
         } catch (e: any) {

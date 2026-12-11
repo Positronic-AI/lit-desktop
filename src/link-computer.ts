@@ -11,7 +11,10 @@
 // `lit hands --uninstall <server>` and removes the host record on the home.
 // Nothing in this window has to keep running afterwards; the service does.
 import { Command as ShellCommand } from "@tauri-apps/plugin-shell";
-import { Connection, authHeaders, ensureFreshToken, hostFetch, setConnectionLinked } from "./api";
+import {
+  Connection, authHeaders, ensureFreshToken, hostFetch, setConnectionLinked,
+  getConnections, fetchTeams, fetchAgents, fetchSetupTools, installSetupTool,
+} from "./api";
 import { brand } from "./brand";
 import { getDeviceName, hasDeviceName } from "./device";
 
@@ -28,7 +31,60 @@ function homeUrl(conn: Connection): string {
   return conn.url.replace(/\/mux\/?$/, "").replace(/\/$/, "");
 }
 
-export async function linkThisComputer(conn: Connection): Promise<void> {
+/** Does this server have an assistant whose turns can run on a linked computer?
+ *  Only Claude Code sessions do today (backend claude-interactive). When the
+ *  server cannot be asked, say yes: a link with nothing to run its turns is the
+ *  failure this exists to prevent. */
+async function serverRunsClaudeHere(conn: Connection): Promise<boolean> {
+  try {
+    const teams = await fetchTeams({ connection: conn, team: "" });
+    const lists = await Promise.all(teams.map((t) => fetchAgents({ connection: conn, team: t.slug }).catch(() => [])));
+    return lists.some((agents) => agents.some((a) => a.backend === "claude-interactive"));
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * A channel's turn on this computer is a Claude Code session started here, so
+ * Claude Code has to be here. Someone who installed the app only to link never
+ * passed the welcome step that fetches it, and their first reply was a raw
+ * "spawn failed … not found in PATH" (2026-12-11). Fetch it before linking, so
+ * the hands service starts with it in place. Throws with words for the card
+ * when it cannot be fetched.
+ */
+async function ensureClaudeCode(conn: Connection, say: (text: string) => void): Promise<void> {
+  if (!await serverRunsClaudeHere(conn)) return;
+  const local = { connection: getConnections().find((c) => c.id === "local")!, team: "local" };
+  const find = async () => (await fetchSetupTools(local)).find((x) => x.id === "claude");
+  let t = await find();
+  if (!t || t.installed) return;    // an engine before 2.8.0 knows nothing: carry on
+  if (!t.can_install) {
+    throw new Error(`${t.tool}, a free program from ${t.maker}, is not on this computer and the assistants on ${conn.name} run through it. ` +
+      `Install it${t.command ? ` with: ${t.command}` : ""}, then turn the switch on again.`);
+  }
+  say(`Getting ${t.tool} from ${t.maker}: the assistants on ${conn.name} run through it…`);
+  await installSetupTool("claude", local);
+  for (let i = 0; i < 400; i++) {             // ten minutes; a slow Windows machine took three
+    await new Promise((r) => setTimeout(r, 1500));
+    const now = await find();
+    if (!now) break;
+    t = now;
+    if (t.install.state !== "running") break;
+    const last = (t.install.output || "").split("\n").map((l) => l.trim()).filter(Boolean).pop();
+    if (last) say(`Getting ${t.tool} from ${t.maker}… ${last}`);
+  }
+  if (!t.installed) {
+    const tail = (t.install.output || "").trim().split("\n").slice(-3).join(" ");
+    throw new Error(`${t.tool} could not be fetched${tail ? `: ${tail}` : ""}. ` +
+      `${t.command ? `Install it with: ${t.command}, then` : "Then"} turn the switch on again.`);
+  }
+}
+
+export async function linkThisComputer(conn: Connection, say: (text: string) => void = () => {}): Promise<void> {
+  await ensureFreshToken(conn);
+  await ensureClaudeCode(conn, say);
+  say("Linking… installing the link service on this computer (about half a minute).");
   await ensureFreshToken(conn);
   // hostFetch, not the webview's fetch: a packaged webview cannot reach a remote
   // server directly (2026-10-28, Windows 2.5.18: "Failed to fetch" on the toggle).

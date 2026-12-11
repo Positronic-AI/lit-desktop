@@ -26,13 +26,71 @@ for _stream in (sys.stdout, sys.stderr):
 
 # TLS trust store: a PyInstaller-frozen binary has no access to the system CA
 # store, so OpenSSL/aiohttp verification fails with "unable to get local issuer
-# certificate". Point the standard env vars at certifi's bundled CA file before
-# anything makes an HTTPS call (auth wizards, API backends, etc.).
+# certificate". Point the standard env vars at a CA file before anything makes
+# an HTTPS call (auth wizards, API backends, the link to a server).
+#
+# That file is certifi's public authorities PLUS the ones this computer trusts
+# (2026-12-11): a company server usually carries a certificate from the
+# company's own authority, which IT installs on every machine and which is in
+# no public list. With certifi alone the link to such a server failed with
+# CERTIFICATE_VERIFY_FAILED while every browser on the machine accepted it.
+def _computer_authorities() -> str:
+    """PEM text of the authorities this computer trusts beyond the public list; "" when none can be read."""
+    try:
+        if sys.platform.startswith("linux"):
+            for f in ("/etc/ssl/certs/ca-certificates.crt",                # Debian, Ubuntu
+                      "/etc/pki/tls/certs/ca-bundle.crt",                  # Fedora, RHEL
+                      "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",
+                      "/etc/ssl/ca-bundle.pem",                            # openSUSE
+                      "/etc/ssl/cert.pem"):                                # Alpine, Arch
+                if os.path.isfile(f):
+                    with open(f, encoding="utf-8", errors="replace") as fh:
+                        return fh.read()
+        elif sys.platform == "darwin":
+            # What an administrator (or device management) added. Apple's own roots are public and in certifi.
+            import subprocess
+            r = subprocess.run(["/usr/bin/security", "find-certificate", "-a", "-p", "/Library/Keychains/System.keychain"],
+                               capture_output=True, text=True, timeout=10)
+            return r.stdout if r.returncode == 0 else ""
+        elif sys.platform == "win32":
+            import ssl
+            out = []
+            for store in ("ROOT", "CA"):
+                for der, enc, trust in ssl.enum_certificates(store):
+                    if enc == "x509_asn" and (trust is True or "1.3.6.1.5.5.7.3.1" in trust):
+                        out.append(ssl.DER_cert_to_PEM_cert(der))
+            return "".join(out)
+    except Exception:
+        pass
+    return ""
+
+
+def _trust_file(certifi_file: str) -> str:
+    """certifi's list plus this computer's, written beside the app's data; certifi's own file when that fails."""
+    extra = _computer_authorities()
+    if "BEGIN CERTIFICATE" not in extra:
+        return certifi_file
+    try:
+        base = os.environ.get("LIT_DESKTOP_HOME",
+                              os.path.join(os.path.expanduser("~"), ".local", "share", "lit-desktop"))
+        os.makedirs(base, exist_ok=True)
+        with open(certifi_file, encoding="utf-8") as fh:
+            text = fh.read().rstrip("\n") + "\n" + extra
+        dest = os.path.join(base, "ca-bundle.pem")
+        tmp = f"{dest}.{os.getpid()}.tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        os.replace(tmp, dest)   # the hands service and the engine start side by side
+        return dest
+    except Exception:
+        return certifi_file
+
+
 try:
     import certifi
-    _ca = certifi.where()
+    _ca = _trust_file(certifi.where())
     os.environ.setdefault("SSL_CERT_FILE", _ca)
-    os.environ.setdefault("SSL_CERT_DIR", os.path.dirname(_ca))
+    # Not SSL_CERT_DIR: OpenSSL wants a hashed directory there, and the file above is complete.
     os.environ.setdefault("REQUESTS_CA_BUNDLE", _ca)
     os.environ.setdefault("CURL_CA_BUNDLE", _ca)
 except Exception:

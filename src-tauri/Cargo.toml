@@ -24,8 +24,12 @@ tauri-plugin-dialog = "2"
 tauri-plugin-shell = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tauri-plugin-http = "2.5.9"
-tauri-plugin-websocket = "2.4.2"
+# Certificates: the public authorities built into the app AND the ones this computer
+# trusts (rustls-tls-native-roots). A company server usually has a certificate from the
+# company's own authority; with the built-in list alone the app could not add it
+# ("This server did not describe itself", 2026-12-11).
+tauri-plugin-http = { version = "2.5.9", features = ["rustls-tls-native-roots"] }
+tauri-plugin-websocket = { version = "2.4.2", features = ["rustls-tls-native-roots"] }
 
 # WebView2 process-failure hook (renderer/frame crashes → desktop.log + event).
 # Pinned to the versions wry 0.55 already links so nothing new is pulled in.
