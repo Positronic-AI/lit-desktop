@@ -3538,7 +3538,10 @@ pre.has-code-copy:hover > .code-copy-btn { opacity: 0.85; }
 .settings-nav-item { border-left: none; border-radius: 8px; padding: 8px 12px; font-size: 14px; opacity: 1; color: var(--lp-soft); }
 .settings-nav-item:hover { opacity: 1; background: var(--lp-hover); color: var(--lp-text); }
 .settings-nav-item.active { background: var(--lp-raised); color: var(--lp-text); font-weight: 500; }
-.settings-panel .settings-body { padding: 28px max(28px, calc((100% - 680px) / 2)) 40px; }
+/* The menu sits at the left edge; the content is a column centred in what is left.
+   (A percentage padding here collapsed the column in a wide pane, 2026-12-17.) */
+.settings-panel { justify-content: flex-start; }
+.settings-panel .settings-body { max-width: 720px; margin: 0 auto; padding: 28px 32px 40px; }
 .setup-section { margin-bottom: 36px; }
 .setup-section-title { font-size: 16px; font-weight: 600; border-bottom: none; padding-bottom: 0; margin-bottom: 6px; }
 .settings-intro { font-size: 14px; color: var(--lp-soft); line-height: 1.5; margin-bottom: 14px; }
@@ -3620,3 +3623,22 @@ pre.has-code-copy:hover > .code-copy-btn { opacity: 0.85; }
 .cred-head .settings-primary-btn, .cred-head .settings-mini-btn, .cred-head .cred-status { white-space: nowrap; margin-top: 0; }
 .cred-head-left { min-width: 0; }
 .cred-head { gap: 12px; }
+
+/* The selected server: a faint tint, no edge (the edge ran over the row beneath it). */
+.cred-card.setup-root { box-shadow: none; background: var(--lp-mine); }
+.cred-card.setup-root .cred-head:hover { background: transparent; }
+.conn-remote-row { border-top: none; margin-top: 0; padding: 0 16px 12px; }
+.conn-remote-label { display: flex; align-items: baseline; gap: 8px; font-size: 13px; color: var(--lp-soft); }
+.conn-remote-label input { flex: none; margin: 0; accent-color: var(--lp-accent); transform: translateY(2px); }
+.conn-link-status { margin-left: 16px; }
+
+/* The text box in a narrow pane (a channel docked beside Settings): the typing area keeps
+   its room; the attach buttons and the usage meter give way first. */
+.input-area { container-type: inline-size; }
+.prompt-pill .message-input { min-width: 0; flex: 1 1 auto; }
+.agent-info { min-width: 0; overflow: hidden; flex-wrap: nowrap; }
+@container (max-width: 340px) {
+  .prompt-pill .input-actions { display: none; }
+  .prompt-pill { padding-left: 14px; }
+  .agent-info .usage-bars-inline { display: none; }
+}
