@@ -1,4 +1,5 @@
 @import "highlight.js/styles/atom-one-dark.min.css";
+@import "@fontsource-variable/hanken-grotesk/wght.css";
 
 :root, [data-theme="dark"] {
   color-scheme: dark;
@@ -3331,3 +3332,174 @@ pre.has-code-copy:hover > .code-copy-btn { opacity: 0.85; }
 .theme-custom-row { display: flex; align-items: center; gap: 8px; }
 .theme-custom-row input[type="color"] { width: 36px; height: 30px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: none; cursor: pointer; }
 .theme-custom-hex { width: 90px; padding: 5px 8px; font-family: var(--font-mono, monospace); font-size: 12px; color: var(--text-primary); background: var(--bg-input); border: 1px solid var(--border); border-radius: 6px; }
+
+
+/* ==========================================================================
+   The channel screen under the web app's six rules (web: lit-server _polish.scss, 2026-12-16):
+     1. one grey family, one accent        2. a centred reading column
+     3. edges from tone, not lines         4. one typeface, few sizes
+     5. controls quiet until wanted        6. bigger targets, more air
+   The greys are mixed from the theme's own background and text, the accent is the theme's,
+   so the layout holds under every preset and custom colours, light and dark.
+   ========================================================================== */
+:root {
+  --lp-font: "Hanken Grotesk Variable", "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --lp-col: 760px;
+  --lp-page: var(--bg-primary);
+  --lp-text: var(--text-primary);
+  --lp-accent: var(--accent);
+  --lp-on-accent: var(--user-bubble-text, #ffffff);
+  --lp-raised: color-mix(in srgb, var(--text-primary) 9%, var(--bg-primary));
+  --lp-hover: color-mix(in srgb, var(--text-primary) 5%, var(--bg-primary));
+  --lp-line: color-mix(in srgb, var(--text-primary) 10%, var(--bg-primary));
+  --lp-soft: color-mix(in srgb, var(--text-primary) 70%, var(--bg-primary));
+  --lp-faint: color-mix(in srgb, var(--text-primary) 46%, var(--bg-primary));
+  --lp-side: color-mix(in srgb, #000 14%, var(--bg-primary));
+  --lp-rail: color-mix(in srgb, #000 28%, var(--bg-primary));
+  --lp-mine: color-mix(in srgb, var(--accent) 26%, var(--bg-primary));
+}
+[data-theme="light"] {
+  --lp-side: color-mix(in srgb, #000 3.5%, var(--bg-primary));
+  --lp-rail: color-mix(in srgb, #000 6%, var(--bg-primary));
+  --lp-mine: color-mix(in srgb, var(--accent) 14%, var(--bg-primary));
+}
+
+/* Rule 4: one typeface. Code and terminals keep theirs. */
+:root { font-family: var(--lp-font); }
+
+/* The shortcut bar: kept, quiet until wanted. */
+#app-toolbar { background: var(--lp-rail); }
+#app-toolbar .icon-btn { color: var(--lp-faint); transition: color .15s; }
+#app-toolbar .icon-btn:hover { color: var(--lp-text); }
+
+/* The channel list: tones, not boxes. */
+.chat-panel-root .sidebar { background: var(--lp-side); border-right: 0; }
+.chat-panel-root .sidebar-resize-handle { background: var(--lp-line); width: 1px; min-width: 1px; }
+.chat-panel-root .section-header { padding: 16px 20px 6px; }
+.chat-panel-root .section-label {
+  display: inline-block; font-size: 12.5px; font-weight: 400; letter-spacing: 0; text-transform: lowercase; color: var(--lp-faint);
+}
+.chat-panel-root .section-label::first-letter { text-transform: uppercase; }
+.chat-panel-root .section-header button { color: var(--lp-faint); opacity: 0; transition: opacity .15s; }
+.chat-panel-root .sidebar:hover .section-header button { opacity: 1; }
+.chat-panel-root .channel-item {
+  min-height: 34px; margin: 1px 10px; padding: 0 10px; border-radius: 8px; gap: 6px;
+  color: var(--lp-soft); transition: background-color .15s, color .15s;
+}
+.chat-panel-root .channel-item:hover { background: var(--lp-hover); color: var(--lp-text); }
+.chat-panel-root .channel-item.active { background: var(--lp-raised); color: var(--lp-text); }
+.chat-panel-root .channel-item .channel-name { font-size: 14.5px; }
+.chat-panel-root .channel-item.active .channel-name { font-weight: 500; }
+.chat-panel-root .channel-item .channel-icon { color: var(--lp-faint); }
+
+.chat-panel-root .chat-main { background: var(--lp-page); }
+.chat-panel-root .content-header { border-bottom-color: transparent; padding: 10px 20px; min-height: 52px; }
+.chat-panel-root .content-header h2 { font-size: 15px; font-weight: 600; color: var(--lp-text); }
+.chat-panel-root .content-header .header-btn,
+.chat-panel-root .content-header .header-fav { color: var(--lp-faint); }
+
+/* Rule 2: a centred reading column, whatever the window. */
+.chat-panel-root .messages {
+  gap: 0; padding: 16px max(20px, calc((100% - var(--lp-col)) / 2)) 20px;
+  scrollbar-width: thin; scrollbar-color: var(--lp-raised) transparent;
+}
+.chat-panel-root .message { padding: 11px 0; font-size: 15px; line-height: 1.6; position: relative; }
+.chat-panel-root .message-content { font-size: 15px; line-height: 1.6; color: var(--lp-text); }
+.chat-panel-root .message-content p { margin: 0 0 12px; }
+.chat-panel-root .message-content p:last-child { margin-bottom: 0; }
+.chat-panel-root .message-content li::marker { color: var(--lp-faint); }
+.chat-panel-root .message-content strong { font-weight: 600; color: var(--lp-text); }
+.chat-panel-root .message-content a { color: var(--lp-accent); }
+
+/* The answer is the page: no card. Who and when: one faint line under it. */
+.chat-panel-root .message.assistant { display: flex; flex-direction: column; background: transparent; }
+.chat-panel-root .message.assistant > .message-header { order: 2; margin: 8px 0 0; gap: 10px; }
+.chat-panel-root .message.assistant > .reactions-row,
+.chat-panel-root .message.assistant > .links-row { order: 3; }
+.chat-panel-root .message.assistant .header-spacer { display: none; }
+.chat-panel-root .message-author { font-size: 12.5px; font-weight: 500; color: var(--lp-soft); }
+.chat-panel-root .message-time,
+.chat-panel-root .header-fav { font-size: 12.5px; color: var(--lp-faint); background: transparent; padding: 0; }
+.chat-panel-root .message .kebab-btn { color: var(--lp-faint); opacity: 0; transition: opacity .15s; }
+.chat-panel-root .message:hover .kebab-btn { opacity: 1; }
+
+/* The person's own words: the quiet object, sized to its text. */
+.chat-panel-root .message.user {
+  background: var(--lp-mine); color: var(--lp-text);
+  width: fit-content; max-width: min(560px, 78%); padding: 10px 16px; border-radius: 18px; margin: 11px 0;
+}
+.chat-panel-root .message.user .message-content { color: var(--lp-text); }
+.chat-panel-root .message.user .message-content p { margin: 0 0 8px; }
+.chat-panel-root .message.user .message-content p:last-child { margin: 0; }
+.chat-panel-root .message.user .message-header {
+  position: absolute; right: 6px; top: -22px; margin: 0; white-space: nowrap; opacity: 0; transition: opacity .15s;
+}
+.chat-panel-root .message.user:hover .message-header { opacity: 1; }
+.chat-panel-root .message.user .message-author,
+.chat-panel-root .message.user .message-time,
+.chat-panel-root .message.user .header-fav,
+.chat-panel-root .message.user .kebab-btn { color: var(--lp-faint); }
+.chat-panel-root .message.user .header-spacer { display: none; }
+.chat-panel-root .message.user .reactions-row:not(:has(.reaction-pill)) {
+  position: absolute; right: 100%; bottom: 2px; margin: 0 8px 0 0; white-space: nowrap;
+}
+
+/* Topics are words, not coloured chips. */
+.chat-panel-root .links-row { border-top: 0; padding-top: 0; margin-top: 4px; gap: 2px; min-width: 0; }
+.chat-panel-root .link-tag,
+.chat-panel-root .link-tag[class] {
+  background: transparent; color: var(--lp-faint); border-radius: 4px; padding: 2px 6px; font-size: 12.5px; letter-spacing: 0;
+  transition: color .15s;
+}
+.chat-panel-root .link-tag:hover { color: var(--lp-accent); background: transparent; }
+.chat-panel-root .reaction-pill { background: var(--lp-raised); border-color: transparent; }
+.chat-panel-root .reaction-pill.mine { box-shadow: inset 0 0 0 1px var(--lp-accent); }
+.chat-panel-root .add-reaction-btn { color: var(--lp-faint); }
+
+/* What the assistant did: one quiet outlined row. */
+.chat-panel-root .tool-group { border: 1px solid var(--lp-line); border-radius: 8px; margin: 6px 0 8px; }
+.chat-panel-root .tool-group-header { background: transparent; padding: 6px 10px; color: var(--lp-soft); font-size: 12.5px; }
+.chat-panel-root .tool-group-header:hover { background: var(--lp-hover); }
+
+/* Code keeps a box: it is the one thing that should look like a block. */
+.chat-panel-root .message-content pre { background: var(--lp-raised); border-radius: 12px; border: 0; }
+.chat-panel-root .message-content pre code { background: transparent; }
+.chat-panel-root .message-content :not(pre) > code { background: var(--lp-raised); border-radius: 5px; padding: 1px 5px; }
+.chat-panel-root .message-content table { font-size: 14px; margin: 10px 0 14px; }
+.chat-panel-root .message-content th,
+.chat-panel-root .message-content td { border: 0; border-bottom: 1px solid var(--lp-line); padding: 8px 12px 8px 0; vertical-align: top; }
+/* a cell breaks between words; a short first column stays on one line */
+.chat-panel-root .message-content th,
+.chat-panel-root .message-content td { word-break: normal; overflow-wrap: break-word; }
+.chat-panel-root .message-content th { white-space: nowrap; }
+.chat-panel-root .message-content th { background: transparent; font-weight: 500; color: var(--lp-soft); font-size: 12.5px; }
+.chat-panel-root .message-content blockquote { border-left: 2px solid var(--lp-line); color: var(--lp-soft); margin-left: 0; padding-left: 14px; }
+.chat-panel-root .scroll-to-bottom { background: var(--lp-raised); color: var(--lp-text); border: 0; }
+
+/* The composer: the same column, the box first, its controls quiet beneath. */
+.chat-panel-root .input-resize-handle { background: transparent; border: 0; }
+.chat-panel-root .input-area {
+  display: flex; flex-direction: column; border-top: 0; background: var(--lp-page);
+  width: 100%; max-width: calc(var(--lp-col) + 40px); margin: 0 auto; padding: 0 8px 8px;
+}
+.chat-panel-root .input-area > .input-row { order: 1; padding: 0 12px; }
+.chat-panel-root .input-area > .agent-info { order: 2; padding: 6px 20px 0; color: var(--lp-faint); gap: 8px; }
+.chat-panel-root .prompt-pill { background: var(--lp-raised); border: 0; border-radius: 22px; padding: 7px 8px 7px 10px; }
+.chat-panel-root .prompt-pill:focus-within { border: 0; box-shadow: none; }
+.chat-panel-root .message-input { font-size: 15px; color: var(--lp-text); caret-color: var(--lp-accent); }
+.chat-panel-root .message-input::placeholder { color: var(--lp-faint); }
+.chat-panel-root .input-actions button { color: var(--lp-faint); transition: color .15s; }
+.chat-panel-root .input-actions button:hover { color: var(--lp-text); }
+.chat-panel-root .send-btn { width: 34px; height: 34px; background: var(--lp-accent); color: var(--lp-on-accent); }
+.chat-panel-root .message-input:placeholder-shown ~ .send-btn { background: var(--lp-hover); color: var(--lp-faint); }
+.chat-panel-root .to-pill { background: transparent; color: var(--lp-soft); padding-left: 0; font-weight: 400; }
+.chat-panel-root .to-pill:hover { background: transparent; color: var(--lp-text); }
+.chat-panel-root .to-pill .to-label { color: var(--lp-faint); }
+.chat-panel-root .agent-model-btn { font-size: 12.5px; color: var(--lp-faint); background: transparent; border: 0; }
+.chat-panel-root .agent-model-btn:hover { color: var(--lp-text); background: transparent; }
+.chat-panel-root .power-divider { display: none; }
+.chat-panel-root .agent-ctrl-btn { color: var(--lp-faint); }
+.chat-panel-root .agent-ctrl-btn:hover { color: var(--lp-text); background: var(--lp-hover); }
+.chat-panel-root .agent-info .terminal-toggle-btn { margin-left: auto; }
+.chat-panel-root .agent-info { min-width: 0; }
+.chat-panel-root .agent-model-btn { min-width: 0; flex-shrink: 1; overflow: hidden; }

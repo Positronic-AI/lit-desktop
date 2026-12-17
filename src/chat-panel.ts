@@ -896,14 +896,24 @@ function formatDuration(ms: number): string {
   return `${Math.floor(secs / 60)}m ${secs % 60}s`;
 }
 
+/** When, the way a person would say it (the web app's format): "11:17 AM" today, "Oct 15, 11:17 AM" otherwise. */
+function shortTimestamp(timestamp: string): string {
+  const date = new Date(timestamp);
+  if (isNaN(date.getTime())) return timestamp;
+  const now = new Date();
+  const time = date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  if (date.toDateString() === now.toDateString()) return time;
+  const day = date.toLocaleDateString([], date.getFullYear() === now.getFullYear()
+    ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" });
+  return `${day}, ${time}`;
+}
+
 function getItemBadgeHtml(id: string, msg: RenderableMessage): string {
   const meta = msg.metadata || {};
   const icon = HEADER_ITEM_ICONS[id] || "";
   switch (id) {
     case "timestamp":
-      return msg.timestamp
-        ? escapeHtml(new Date(msg.timestamp).toLocaleString())
-        : "";
+      return msg.timestamp ? escapeHtml(shortTimestamp(msg.timestamp)) : "";
     case "duration": {
       const total = formatDuration(Number(meta.total_ms));
       const ttfb = meta.ttfb_ms ? ` (TTFB ${formatDuration(Number(meta.ttfb_ms))})` : "";
@@ -979,7 +989,8 @@ function renderLinksRow(links: string[]): HTMLElement {
     const tag = document.createElement("span");
     const prefix = link.includes("/") ? link.split("/")[0] : link;
     tag.className = `link-tag ${LINK_TAG_CLASS[prefix] || ""}`.trim();
-    tag.textContent = `#${link}`;
+    // As on the web: "supply chain risk" for concepts/supply-chain-risk; the whole tag is the tooltip.
+    tag.textContent = link.slice(link.indexOf("/") + 1).replace(/-/g, " ");
     tag.title = link;
     row.appendChild(tag);
   }
@@ -1835,7 +1846,9 @@ export class ChatPanel {
     // Header
     const header = document.createElement("div");
     header.className = "message-header";
-    const who = msg.role === "user" ? "You" : (msg.from || this.currentAgent?.name || "Agent");
+    // A reply is signed with the assistant's name, not its id.
+    const who = msg.role === "user" ? "You"
+      : (this.agents.find((a) => a.id === msg.from)?.name || msg.from || this.currentAgent?.name || "Agent");
 
     const authorSpan = document.createElement("span");
     authorSpan.className = "message-author";
