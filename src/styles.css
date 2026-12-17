@@ -3610,3 +3610,13 @@ pre.has-code-copy:hover > .code-copy-btn { opacity: 0.85; }
 .theme-custom-hex { border-color: transparent; background: var(--lp-raised); border-radius: 8px; }
 .settings-panel .muted, .settings-panel .settings-empty { color: var(--lp-faint); }
 .fr-connected { border: none; border-radius: 12px; background: var(--lp-hover); }
+
+/* A notice from the app (not a reply): a plain tone row. */
+.message.system { background: var(--lp-hover); border-left: none; border-radius: 12px; padding: 12px 16px; }
+.message.system .message-header { display: none; }
+/* Server rows keep their buttons on one line in a narrow pane. */
+.conn-head { gap: 12px; }
+.conn-head-right { flex-shrink: 0; }
+.cred-head .settings-primary-btn, .cred-head .settings-mini-btn, .cred-head .cred-status { white-space: nowrap; margin-top: 0; }
+.cred-head-left { min-width: 0; }
+.cred-head { gap: 12px; }
