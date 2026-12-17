@@ -3344,7 +3344,7 @@ pre.has-code-copy:hover > .code-copy-btn { opacity: 0.85; }
    ========================================================================== */
 :root {
   --lp-font: "Hanken Grotesk Variable", "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --lp-col: 760px;
+  --lp-col: var(--message-max-width, 760px);   /* Settings → Display → Message width */
   --lp-page: var(--bg-primary);
   --lp-text: var(--text-primary);
   --lp-accent: var(--accent);
@@ -3503,3 +3503,110 @@ pre.has-code-copy:hover > .code-copy-btn { opacity: 0.85; }
 .chat-panel-root .agent-info .terminal-toggle-btn { margin-left: auto; }
 .chat-panel-root .agent-info { min-width: 0; }
 .chat-panel-root .agent-model-btn { min-width: 0; flex-shrink: 1; overflow: hidden; }
+
+/* ---------------------------------------------------------------------------
+   Settings, the welcome screen, the tab strip and the shortcut bar in the same
+   layout as the channel screen (2026-12-17). Same rules: tone instead of lines,
+   one typeface, the accent only where it means "this one", quiet controls.
+   --------------------------------------------------------------------------- */
+
+/* Tab strip: one tone with the page; the open tab is marked by its text, not a box. */
+#dockview-container > [class*="dockview-theme-"] {
+  --dv-tabs-and-actions-container-background-color: var(--lp-side);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--lp-page);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--lp-page);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--lp-side);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--lp-side);
+  --dv-activegroup-visiblepanel-tab-color: var(--lp-text);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--lp-soft);
+  --dv-activegroup-hiddenpanel-tab-color: var(--lp-faint);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--lp-faint);
+  --dv-tab-divider-color: transparent;
+  --dv-separator-border: var(--lp-raised);
+  --dv-paneview-header-border-color: transparent;
+}
+
+/* Shortcut bar: no rule under it; it is a darker band, nothing more. */
+#app[data-toolbar-edge] #app-toolbar { border-color: transparent; }
+#app-toolbar { padding: 4px 8px; gap: 2px; }
+#app-toolbar .icon-btn { border-radius: 8px; }
+#app-toolbar .icon-btn:hover { background: var(--lp-hover); }
+
+/* Settings: a reading column, sections separated by space. */
+.settings-panel { font-family: var(--lp-font); }
+.settings-nav { border-right: none; background: var(--lp-side); padding: 20px 10px; flex-basis: 176px; }
+.settings-nav-item { border-left: none; border-radius: 8px; padding: 8px 12px; font-size: 14px; opacity: 1; color: var(--lp-soft); }
+.settings-nav-item:hover { opacity: 1; background: var(--lp-hover); color: var(--lp-text); }
+.settings-nav-item.active { background: var(--lp-raised); color: var(--lp-text); font-weight: 500; }
+.settings-panel .settings-body { padding: 28px max(28px, calc((100% - 680px) / 2)) 40px; }
+.setup-section { margin-bottom: 36px; }
+.setup-section-title { font-size: 16px; font-weight: 600; border-bottom: none; padding-bottom: 0; margin-bottom: 6px; }
+.settings-intro { font-size: 14px; color: var(--lp-soft); line-height: 1.5; margin-bottom: 14px; }
+.section-status, .section-status.ok, .section-status.warn { color: var(--lp-faint); font-size: 13px; }
+.section-status.ok::before { color: #4caf50; }
+.section-status.warn::before { color: #ff9800; }
+
+/* Rows instead of outlined cards. */
+.cred-card, .agent-row { border: none; border-radius: 12px; background: var(--lp-hover); }
+.cred-head { padding: 13px 16px; }
+.cred-head:hover { background: var(--lp-raised); }
+.agent-row { padding: 13px 16px; }
+.cred-name, .agent-row-name { font-size: 14px; }
+.cred-detail { border-top: none; background: transparent; padding: 4px 16px 14px; }
+.cred-card.selectable:hover { border-color: transparent; }
+.cred-card.setup-root { box-shadow: inset 3px 0 0 var(--lp-accent); }
+.cred-badge, .agent-row-badge, .fr-badge,
+.cred-badge.mode-subscription, .cred-badge.mode-api_key {
+  background: none; color: var(--lp-faint); padding: 0; font-size: 13px; border-radius: 0;
+}
+.cred-badge + .cred-badge::before, .cred-name + .cred-badge::before, .agent-row-name + .agent-row-badge::before { content: "· "; }
+.setup-root-chip, .cred-badge.setup-root-chip { background: none; color: var(--lp-accent); opacity: 1; }
+.cred-status.ok, .v.ok { color: var(--lp-faint); }
+.cred-status.ok::before { content: "● "; font-size: 9px; color: #4caf50; }
+.setup-scope-banner, .setup-scope-banner.remote { border: none; padding: 0; opacity: 1; color: var(--lp-faint); font-size: 13px; margin: 0 0 22px; }
+
+/* Buttons: one quiet shape. The accent is kept for the single step forward on the welcome screen. */
+.settings-primary-btn {
+  background: var(--lp-raised); color: var(--lp-text); border-radius: 999px; padding: 8px 16px; font-size: 14px;
+  font-family: inherit; transition: background .15s;
+}
+.settings-primary-btn:hover { background: color-mix(in srgb, var(--text-primary) 15%, var(--bg-primary)); }
+.first-run .settings-primary-btn { background: var(--lp-accent); color: var(--lp-on-accent); }
+.first-run .settings-primary-btn:hover { background: var(--accent-hover); }
+.settings-mini-btn { background: var(--lp-raised); border: none; border-radius: 999px; padding: 6px 14px; font-size: 13px; font-family: inherit; }
+.settings-mini-btn:hover { background: color-mix(in srgb, var(--text-primary) 15%, var(--bg-primary)); }
+.settings-mini-btn.ghost, .settings-mini-btn.ghost:hover { background: none; }
+.settings-danger-link { font-size: 13px; font-family: inherit; }
+.settings-input, .settings-select { border-color: transparent; background-color: var(--lp-raised); border-radius: 10px; padding: 8px 12px; font-size: 14px; font-family: inherit; }
+.settings-select { padding-right: 28px; }
+.settings-input:focus, .settings-select:focus { border-color: var(--lp-accent); }
+
+/* Welcome screen. */
+.first-run { font-family: var(--lp-font); font-size: 15px; }
+.fr-head h2 { font-weight: 600; letter-spacing: -0.01em; }
+.fr-lead, .fr-hint, .fr-other { color: var(--lp-soft); }
+.fr-card { border: none !important; border-radius: 12px; background: var(--lp-hover); transition: background .15s; }
+.fr-card:hover { background: var(--lp-raised); }
+.fr-command, .fr-output { background: var(--lp-hover); border: none; border-radius: 10px; }
+.welcome-card { border: none; background: transparent; font-family: var(--lp-font); }
+.welcome-settings-btn { border: none; background: var(--lp-raised); color: var(--lp-text); border-radius: 999px; }
+.welcome-settings-btn:hover { background: color-mix(in srgb, var(--text-primary) 15%, var(--bg-primary)); color: var(--lp-text); }
+
+/* Message width: the reading column is the "Medium" choice and the default. */
+[data-message-width="medium"] { --message-max-width: 760px; }
+
+/* Theme and Display tabs: choices are quiet pills; the chosen one is filled, not outlined. */
+.theme-label { font-size: 14px; font-weight: 600; color: var(--lp-text); margin: 28px 0 10px; }
+.theme-mode { border: none; border-radius: 999px; background: var(--lp-hover); color: var(--lp-soft); font-size: 14px; padding: 8px 18px; font-family: inherit; transition: background .15s; }
+.theme-mode:hover { background: var(--lp-raised); color: var(--lp-text); }
+.theme-mode.active { background: var(--lp-mine); color: var(--lp-text); }
+.theme-preset { border: none; border-radius: 12px; background: var(--lp-hover); padding: 8px; font-family: inherit; transition: background .15s; }
+.theme-preset:hover { background: var(--lp-raised); }
+.theme-preset.active { background: var(--lp-mine); box-shadow: none; }
+.theme-swatch { border: none; border-radius: 8px; }
+.theme-preset-name { font-size: 13px; padding: 8px 4px 2px; }
+.theme-custom-item label { font-size: 13px; color: var(--lp-soft); }
+.theme-custom-row input[type="color"] { border: none; border-radius: 8px; }
+.theme-custom-hex { border-color: transparent; background: var(--lp-raised); border-radius: 8px; }
+.settings-panel .muted, .settings-panel .settings-empty { color: var(--lp-faint); }
+.fr-connected { border: none; border-radius: 12px; background: var(--lp-hover); }

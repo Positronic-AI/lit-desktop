@@ -11,10 +11,11 @@ export const DENSITIES: [Density, string][] = [["compact", "Compact"], ["default
 function read(key: string): string | null { try { return localStorage.getItem(key); } catch { return null; } }
 function write(key: string, v: string): void { try { localStorage.setItem(key, v); } catch { /* private window */ } }
 
-/** The desktop has always run messages the full width of the panel; that stays the default. */
+/** A reading column by default, as on the web (2026-12-17). Until then the desktop ran
+ *  messages the full width of the panel; someone who chose a width keeps it. */
 export function getMessageWidth(): MessageWidth {
   const v = read("message-width");
-  return WIDTHS.some(([id]) => id === v) ? (v as MessageWidth) : "full";
+  return WIDTHS.some(([id]) => id === v) ? (v as MessageWidth) : "medium";
 }
 export function getDensity(): Density {
   const v = read("ui-density");
