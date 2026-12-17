@@ -3093,7 +3093,17 @@ export class ChatPanel {
   // --- Channel ---
 
   async openChannel(channel: Channel): Promise<void> {
+    // Leaving a channel whose assistant is mid-reply: this panel hears a reply start and
+    // end only on the open channel's socket, which is about to close. Without this the
+    // Stop button stayed up over the next channel and the channel left behind kept its
+    // "replying" dot for good (Ben, 2026-12-17: Stop shown in #big-think while the live
+    // reply was in #it-support). The channel being opened announces its own reply.
+    const left = this.currentChannel;
+    if (left && left.id !== channel.id && this.streamingChannels.delete(left.id)) clearBusy(`stream:${left.id}`);
+    this.activeStreamId = null;
+    this.cancelStreamBtn.style.display = "none";
     this.currentChannel = channel;
+    this.renderSidebarIndicators();
     // Batches can be started outside chat (the app's own UI, or a direct POST —
     // how the TCF resumes were driven), so a chat-action hook alone would miss
     // them. Checking on open costs one request and exits immediately if idle.
