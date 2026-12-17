@@ -46,6 +46,7 @@ import { ChatPanel, escapeHtml } from "./chat-panel";
 import "./store-panel";
 import "./browser-panel";
 import { applyTheme, getMode, onThemeChange, setMode } from "./theme";
+import { mi } from "./icons";
 import { applyDisplay } from "./display";
 import "dockview-core/dist/styles/dockview.css";
 
@@ -94,10 +95,14 @@ document.addEventListener(
   { capture: true },
 );
 
+/** The app's own version, once Tauri has answered (empty in a plain browser). */
+let appVersion = "";
+
 /** Hooks every chat panel needs into app-level surfaces. */
 function wireChatHooks(p: ChatPanel): void {
   p.onOpenSearch = openSearch;
-  p.onToggleTerminal = toggleTerminalPanel;
+  p.onToggleTerminal = () => toggleTerminalPanel(p);
+  p.appVersion = appVersion;
   p.onReload = () => loadInitialData();
   p.onImageClick = openLightbox;
   // A path clicked in a message opens on the machine that message lives on —
@@ -967,14 +972,11 @@ function setupDock(): void {
   });
 }
 
-// The app-level toolbar. A favorites rail (commands pinned from the F1 palette)
-// plus the fixed global controls (settings, theme). It docks to a window edge and
-// #content reflows around it — position is set via right-click, not drag, since
-// it's a set-once preference. Same edge model as the webapp menubar.
-const TOOLBAR_EDGE_KEY = "lit-desktop-toolbar-edge";
+// The shortcut rail, built as the web app builds its own: Apps at the top (the command
+// palette), the commands starred in the palette under it, and the starred workspaces at the
+// foot as lettered squares. It is always on the left: the four-edge choice went on 2026-12-17
+// (one rail to keep right, and the web app's default).
 const TOOLBAR_FAV_KEY = "lit-desktop-toolbar-favorites";
-type ToolbarEdge = "top" | "bottom" | "left" | "right";
-const TOOLBAR_EDGES: ToolbarEdge[] = ["top", "bottom", "left", "right"];
 
 function toolbarFavorites(): string[] {
   try {
@@ -990,83 +992,45 @@ function toggleFavorite(id: string): void {
   localStorage.setItem(TOOLBAR_FAV_KEY, JSON.stringify(favs));
   renderToolbarFavorites();
 }
-/** Render pinned commands as buttons in the toolbar. Stale ids (a channel/agent
- *  that no longer exists) silently drop since the command won't resolve. */
+/** Render the starred commands and workspaces. Stale ids (a channel or agent that no longer
+ *  exists) silently drop since the command won't resolve. */
 function renderToolbarFavorites(): void {
   const host = document.getElementById("toolbar-favorites");
-  if (!host) return;
+  const places = document.getElementById("toolbar-places");
+  if (!host || !places) return;
   host.innerHTML = "";
+  places.innerHTML = "";
   const byId = new Map(getCommands().map((c) => [c.id, c]));
   for (const id of toolbarFavorites()) {
     const cmd = byId.get(id);
     if (!cmd) continue;
+    const isPlace = id.startsWith("place-");
     const btn = document.createElement("button");
-    btn.className = "icon-btn header-btn toolbar-fav";
-    btn.title = cmd.label;
-    btn.textContent = cmd.icon;
+    btn.className = isPlace ? "team-button" : "rail-btn";
+    btn.title = isPlace ? cmd.label.replace(/^Open workspace tab: /, "") : cmd.label;
+    btn.setAttribute("aria-label", btn.title);
+    if (cmd.mi && !isPlace) btn.innerHTML = mi(cmd.mi); else btn.textContent = cmd.icon;
     btn.addEventListener("click", () => cmd.action());
-    // Right-click a favorite to unpin it directly.
+    // Right-click a shortcut to remove it.
     btn.addEventListener("contextmenu", (e) => {
       e.preventDefault();
       e.stopPropagation();
       toggleFavorite(id);
     });
-    host.appendChild(btn);
+    (isPlace ? places : host).appendChild(btn);
   }
+  places.classList.toggle("has-places", places.childElementCount > 0);
 }
 
-function setToolbarEdge(edge: ToolbarEdge): void {
-  document.getElementById("app")?.setAttribute("data-toolbar-edge", edge);
-  localStorage.setItem(TOOLBAR_EDGE_KEY, edge);
-}
-
-/** Right-click menu on the toolbar: pick which edge it docks to. */
-function showToolbarPositionMenu(x: number, y: number): void {
-  document.getElementById("toolbar-ctx-menu")?.remove();
-  const menu = document.createElement("div");
-  menu.id = "toolbar-ctx-menu";
-  menu.className = "ctx-menu";
-  const label = document.createElement("div");
-  label.className = "ctx-menu-label";
-  label.textContent = "Toolbar position";
-  menu.appendChild(label);
-  const current = document.getElementById("app")?.getAttribute("data-toolbar-edge");
-  for (const edge of TOOLBAR_EDGES) {
-    const item = document.createElement("div");
-    item.className = "ctx-menu-item" + (edge === current ? " active" : "");
-    item.textContent = edge.charAt(0).toUpperCase() + edge.slice(1);
-    item.addEventListener("click", () => { setToolbarEdge(edge); menu.remove(); });
-    menu.appendChild(item);
-  }
-  document.body.appendChild(menu);
-  const rect = menu.getBoundingClientRect();
-  menu.style.left = Math.max(4, Math.min(x, window.innerWidth - rect.width - 4)) + "px";
-  menu.style.top = Math.max(4, Math.min(y, window.innerHeight - rect.height - 4)) + "px";
-  const dismiss = (ev: MouseEvent) => {
-    if (!menu.contains(ev.target as Node)) {
-      menu.remove();
-      document.removeEventListener("mousedown", dismiss);
-    }
-  };
-  setTimeout(() => document.addEventListener("mousedown", dismiss), 0);
-}
-
+let railReady = false;
 function setupAppToolbar(): void {
-  const app = document.getElementById("app");
-  const bar = document.getElementById("app-toolbar");
-  if (!app || !bar) return;
-
-  const saved = localStorage.getItem(TOOLBAR_EDGE_KEY) as ToolbarEdge | null;
-  app.setAttribute("data-toolbar-edge", saved && TOOLBAR_EDGES.includes(saved) ? saved : "top");
-
+  railReady = true;
   const addBtn = document.getElementById("toolbar-add");
-  if (addBtn) addBtn.addEventListener("click", () => openCommandPalette());
-
-  bar.addEventListener("contextmenu", (e) => {
-    e.preventDefault();
-    showToolbarPositionMenu(e.clientX, e.clientY);
-  });
-
+  if (addBtn) {
+    addBtn.innerHTML = mi("apps");
+    addBtn.addEventListener("click", () => openCommandPalette());
+  }
+  localStorage.removeItem("lit-desktop-toolbar-edge"); // the retired four-edge choice
   renderToolbarFavorites();
 }
 
@@ -1334,46 +1298,45 @@ function setStatus(_state: "connected" | "disconnected" | "connecting") {
   // Connection state tracked internally; no visible status bar
 }
 
-// --- Terminal overlay ---
+// --- Live terminal ---
+// It takes the messages' place inside the channel's own panel, as in the web app, and the
+// same button in the text box's control row switches back. There is one live terminal in the
+// app, so opening it in a second panel closes it in the first.
+let terminalOwner: ChatPanel | null = null;
 
-function toggleTerminalPanel() {
-  setTerminalOpen(!isTerminalOpen());
+function toggleTerminalPanel(panel: ChatPanel = activeChat()) {
+  setTerminalOpen(!(terminalOwner === panel && isTerminalOpen()), panel);
 }
 
-function setTerminalOpen(open: boolean) {
-  const panel = document.getElementById("terminal-panel");
-  const host = document.getElementById("terminal-host");
-  // The chat now lives in a dockview panel, so the terminal takes over by hiding
-  // the whole dock (instead of the individual chat elements). A later step makes
-  // the terminal a dockable panel of its own, so it can sit beside chat.
-  const dock = document.getElementById("dockview-container");
-  if (!panel || !host) return;
-  const cp = activeChat();
-  if (open && cp.currentChannel) {
-    if (dock) dock.style.display = "none";
-    panel.style.display = "flex";
-    cp.setTerminalButtonActive(true);
-    openTerminal(host, cp.currentChannel.id, cp.scope.connection);
-    setTimeout(fitToGrid, 60);
-  } else {
-    panel.style.display = "none";
-    if (dock) dock.style.display = "";
-    cp.setTerminalButtonActive(false);
+function setTerminalOpen(open: boolean, panel: ChatPanel = terminalOwner ?? activeChat()) {
+  if (terminalOwner && (terminalOwner !== panel || !open)) {
+    terminalOwner.showTerminalView(false);
+    terminalOwner = null;
     closeTerminal();
   }
+  if (!open || !panel.currentChannel) return;
+  const host = panel.showTerminalView(true);
+  terminalOwner = panel;
+  openTerminal(host, panel.currentChannel.id, panel.scope.connection);
+  setTimeout(fitToGrid, 60);
+  // The panel is resized by the dock, the channel list and the text box, not only the window.
+  if (!terminalResize) terminalResize = new ResizeObserver(() => { if (isTerminalOpen()) fitToGrid(); });
+  terminalResize.disconnect();
+  terminalResize.observe(host);
 }
+let terminalResize: ResizeObserver | null = null;
 
 // --- Init ---
 
 function initTheme() {
-  const btn = document.getElementById("theme-toggle");
   onThemeChange((mode) => {
-    if (btn) btn.textContent = mode === "dark" ? "☾" : "☀";
     wm.setTheme(mode);
+    // A starred theme switch shows the mode it switches to. (The first theme pass runs
+    // before the dock exists, and the commands need a chat panel to read from.)
+    if (railReady) renderToolbarFavorites();
   });
   applyTheme();
   applyDisplay();
-  btn?.addEventListener("click", () => setMode(getMode() === "dark" ? "light" : "dark"));
 }
 
 async function init() {
@@ -1389,11 +1352,6 @@ async function init() {
   setupDock();
   setupAppToolbar();
 
-  const settingsBtn = document.getElementById("settings-btn-global");
-  if (settingsBtn) settingsBtn.addEventListener("click", () => openSettings(() => loadInitialData()));
-
-  const terminalClose = document.getElementById("terminal-drawer-close");
-  if (terminalClose) terminalClose.addEventListener("click", () => setTerminalOpen(false));
   window.addEventListener("resize", () => { if (isTerminalOpen()) fitToGrid(); });
 
   // Stamp the template's boot state with the real brand + version and a
@@ -1402,6 +1360,8 @@ async function init() {
     .then((m) => m.getVersion())
     .catch(() => "");
   document.querySelectorAll(".boot-brand-name").forEach((n) => (n.textContent = brand.displayName));
+  appVersion = version;
+  for (const p of chatPanels.values()) p.appVersion = version;
   document.querySelectorAll(".boot-version").forEach((n) => (n.textContent = version ? ` v${version}` : ""));
   document.querySelectorAll(".boot-text").forEach((n) => (n.textContent = "Starting the local backend…"));
 
@@ -1469,46 +1429,53 @@ interface Command {
   id: string;
   label: string;
   icon: string;
+  /** The web app's icon for it (a name in icons.ts); `icon` is the fallback glyph. */
+  mi?: string;
   shortcut?: string;
   action: () => void;
 }
 
 function getCommands(): Command[] {
   const cmds: Command[] = [
-    { id: "open-folder", label: "Open Folder", icon: "📂", action: () => activeChat().handleOpenFolder() },
-    { id: "open-file", label: "Open File…", icon: "📄", shortcut: "Ctrl+O", action: handleOpenFile },
-    { id: "search-channel", label: "Search in Channel…", icon: "🔍", shortcut: "Ctrl+F", action: openSearch },
+    { id: "open-folder", label: "Open Folder", icon: "📂", mi: "folder_open", action: () => activeChat().handleOpenFolder() },
+    { id: "open-file", label: "Open File…", icon: "📄", mi: "description", shortcut: "Ctrl+O", action: handleOpenFile },
+    { id: "search-channel", label: "Search in Channel…", icon: "🔍", mi: "search", shortcut: "Ctrl+F", action: openSearch },
     { id: "toggle-sidebar", label: "Toggle Sidebar", icon: "◧", shortcut: "Ctrl+\\", action: () => activeChat().toggleSidebar() },
-    { id: "toggle-theme", label: "Toggle Theme", icon: "☾", action: () => document.getElementById("theme-toggle")?.click() },
-    { id: "scroll-bottom", label: "Scroll to Bottom", icon: "↓", action: () => activeChat().scrollToBottom() },
+    {
+      id: "toggle-theme", label: getMode() === "dark" ? "Light Mode" : "Dark Mode", icon: "☾",
+      mi: getMode() === "dark" ? "light_mode" : "dark_mode",
+      action: () => setMode(getMode() === "dark" ? "light" : "dark"),
+    },
+    { id: "open-settings", label: "Settings", icon: "⚙", mi: "settings", action: () => openSettings(() => loadInitialData()) },
+    { id: "scroll-bottom", label: "Scroll to Bottom", icon: "↓", mi: "arrow_downward", action: () => activeChat().scrollToBottom() },
   ];
 
   for (const ch of activeChat().getChannels()) {
-    cmds.push({ id: `ch-${ch.id}`, label: `Switch to #${ch.name}`, icon: "#", action: () => activeChat().openChannel(ch) });
+    cmds.push({ id: `ch-${ch.id}`, label: `Switch to #${ch.name}`, icon: "#", mi: "tag", action: () => activeChat().openChannel(ch) });
   }
 
   for (const agent of activeChat().agents) {
-    cmds.push({ id: `agent-${agent.id}`, label: `Select agent: ${agent.name}`, icon: "🤖", action: () => activeChat().selectAgent(agent) });
+    cmds.push({ id: `agent-${agent.id}`, label: `Select agent: ${agent.name}`, icon: "🤖", mi: "smart_toy", action: () => activeChat().selectAgent(agent) });
   }
 
   cmds.push({
-    id: "new-team", label: "New Team…", icon: "⊞", action: () => {
+    id: "new-team", label: "New Team…", icon: "⊞", mi: "group_add", action: () => {
       const r = document.getElementById("toolbar-add")?.getBoundingClientRect();
-      showNewTeamPopover(r ? r.left : 100, r ? r.bottom + 4 : 100);
+      showNewTeamPopover(r ? r.right + 6 : 100, r ? r.top : 100);
     },
   });
-  cmds.push({ id: "manage-servers", label: "Manage Servers…", icon: "🌐", action: () => openSettings(() => loadInitialData()) });
+  cmds.push({ id: "manage-servers", label: "Manage Servers…", icon: "🌐", mi: "dns", action: () => openSettings(() => loadInitialData()) });
   cmds.push({
-    id: "open-store", label: "App Store", icon: "🛍️",
+    id: "open-store", label: "App Store", icon: "🛍️", mi: "store",
     action: () => {
       if (!wm.hasPanel("store")) wm.addPanel({ id: "store", component: "store", title: "App Store" });
       wm.focusPanel("store");
     },
   });
-  cmds.push({ id: "open-browser", label: "Open Browser", icon: "🌐", action: () => openBrowserPanel() });
+  cmds.push({ id: "open-browser", label: "Open Browser", icon: "🌐", mi: "public", action: () => openBrowserPanel() });
   if (supportLogAvailable()) {
     cmds.push({
-      id: "support-logs", label: "Send Logs to Support", icon: "🛟",
+      id: "support-logs", label: "Send Logs to Support", icon: "🛟", mi: "help_outline",
       action: () => openSupportLogDialog(),
     });
   }
@@ -1516,6 +1483,7 @@ function getCommands(): Command[] {
     id: "reset-layout",
     label: "Reset Window Layout",
     icon: "🧹",
+    mi: "refresh",
     action: () => {
       localStorage.removeItem(DOCK_LAYOUT_KEY);
       window.location.reload();
@@ -1542,7 +1510,7 @@ function getCommands(): Command[] {
   }
 
   for (const app of appsCache) {
-    cmds.push({ id: `app-${app.id}`, label: `Open app: ${app.title}`, icon: "🧩", action: () => openApp(app) });
+    cmds.push({ id: `app-${app.id}`, label: `Open app: ${app.title}`, icon: "🧩", mi: "extension", action: () => openApp(app) });
   }
 
   return cmds;
@@ -1573,7 +1541,7 @@ function renderCommandList(cmds: Command[], list: HTMLElement) {
     const item = document.createElement("div");
     item.className = "command-item" + (i === commandPaletteSelectedIndex ? " selected" : "");
     const pinned = isFavorite(cmd.id);
-    item.innerHTML = `<span class="cmd-icon">${cmd.icon}</span><span class="cmd-label">${escapeHtml(cmd.label)}</span>${cmd.shortcut ? `<span class="cmd-shortcut">${cmd.shortcut}</span>` : ""}<span class="cmd-pin${pinned ? " pinned" : ""}" title="${pinned ? "Unpin from toolbar" : "Pin to toolbar"}">${pinned ? "★" : "☆"}</span>`;
+    item.innerHTML = `<span class="cmd-icon">${cmd.mi ? mi(cmd.mi, 18) : cmd.icon}</span><span class="cmd-label">${escapeHtml(cmd.label)}</span>${cmd.shortcut ? `<span class="cmd-shortcut">${cmd.shortcut}</span>` : ""}<span class="cmd-pin${pinned ? " pinned" : ""}" title="${pinned ? "Unpin from toolbar" : "Pin to toolbar"}">${pinned ? "★" : "☆"}</span>`;
     item.addEventListener("click", (e) => {
       const t = e.target as HTMLElement;
       if (t.classList.contains("cmd-pin")) {

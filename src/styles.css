@@ -69,77 +69,65 @@ body {
   height: 100vh;
   width: 100vw;
 }
-/* The app-level toolbar docks to an edge; #content reflows around it. Top/bottom
-   are horizontal strips (column layout), left/right are vertical rails (row). */
-#app[data-toolbar-edge="top"],
-#app[data-toolbar-edge="bottom"] { flex-direction: column; }
-#app[data-toolbar-edge="left"],
-#app[data-toolbar-edge="right"] { flex-direction: row; }
-#app[data-toolbar-edge="bottom"] #app-toolbar,
-#app[data-toolbar-edge="right"] #app-toolbar { order: 2; } /* after #content */
-
-/* App-level toolbar — global controls (settings, theme; widget shortcuts later).
-   Docked to a window edge, drag the grip to move it between edges. */
+/* The shortcut rail: the web app's, always on the left. 40px icon buttons in a 48px rail,
+   icons at 20px and faint until wanted; starred workspaces as lettered squares at the foot. */
+#app { flex-direction: row; }
 #app-toolbar {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
+  flex: 0 0 48px;
+  width: 48px;
+  padding: 4px;
+  box-sizing: border-box;
   background: var(--bg-secondary);
   z-index: 10;
-  -webkit-app-region: no-drag; /* it's our drag target, not the OS window drag */
+  -webkit-app-region: no-drag;
 }
-
-/* Webapp rail proportions: larger, well-spaced targets in the app toolbar
-   (scoped here so header/search icon buttons elsewhere keep their size). */
-#app-toolbar .icon-btn {
-  font-size: 17px;
-  width: 32px;
-  height: 32px;
+#toolbar-favorites, #toolbar-places { display: flex; flex-direction: column; align-items: center; }
+.rail-spacer { flex: 1 1 auto; }
+.rail-btn {
+  width: 40px;
+  height: 40px;
   padding: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 15px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: color .15s, background-color .15s;
 }
+.rail-btn:hover { color: var(--text-primary); background: var(--channel-active); }
+.rail-btn:focus-visible, .team-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#toolbar-places.has-places::before {
+  content: "";
+  width: 24px;
+  height: 1px;
+  margin: 6px 0;
+  background: var(--border);
+}
+.team-button {
+  width: 38px;
+  height: 38px;
+  margin: 2px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 38px;
+  color: var(--text-secondary);
+  background: var(--channel-active);
+  cursor: pointer;
+  transition: background-color .15s, color .15s;
+}
+.team-button:hover { color: var(--text-primary); background: var(--border); }
 
-#app-toolbar .team-btn {
-  width: 30px;
-  height: 30px;
-  font-size: 13px;
-}
-#app[data-toolbar-edge="top"] #app-toolbar { border-bottom: 1px solid var(--border); }
-#app[data-toolbar-edge="bottom"] #app-toolbar { border-top: 1px solid var(--border); }
-#app[data-toolbar-edge="left"] #app-toolbar,
-#app[data-toolbar-edge="right"] #app-toolbar {
-  flex-direction: column;
-  padding: 8px 5px;
-}
-#app[data-toolbar-edge="left"] #app-toolbar { border-right: 1px solid var(--border); }
-#app[data-toolbar-edge="right"] #app-toolbar { border-left: 1px solid var(--border); }
-
-/* Favorites lay out in the toolbar's own direction (display:contents makes the
-   pinned buttons direct flex children of #app-toolbar). */
-#toolbar-favorites { display: contents; }
-#toolbar-add { font-size: 15px; font-weight: 600; }
-/* Thin separator between the favorites rail and the fixed global controls. */
-#settings-btn-global {
-  margin-left: 4px;
-  border-left: 1px solid var(--border);
-  border-radius: 0;
-  padding-left: 8px;
-}
-#app[data-toolbar-edge="left"] #settings-btn-global,
-#app[data-toolbar-edge="right"] #settings-btn-global {
-  margin-left: 0;
-  margin-top: 4px;
-  border-left: none;
-  border-top: 1px solid var(--border);
-  /* Horizontal padding must stay symmetric or the centered gear drifts right
-     of the + above it (Ben, 2026-08-21 VM QA). The separator is the border-top;
-     the gap below it is padding-top, not padding-left. */
-  padding-left: 0;
-  padding-top: 6px;
-}
 
 /* Lightweight context menu (used for toolbar position). */
 .ctx-menu {
@@ -202,27 +190,6 @@ body {
   width: 0 !important;
   min-width: 0 !important;
   border-right: none;
-}
-
-/* Team rail — one initial-button per team, END-ANCHORED on the app toolbar
-   (webapp design: utilities at the top of the rail, teams pinned at the
-   bottom, flexible space between; generalizes to right-anchored when the
-   toolbar docks horizontally). Active team = filled accent circle. */
-#toolbar-teams {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-#app[data-toolbar-edge="left"] #toolbar-teams,
-#app[data-toolbar-edge="right"] #toolbar-teams {
-  flex-direction: column;
-  margin-top: auto;
-}
-
-#app[data-toolbar-edge="top"] #toolbar-teams,
-#app[data-toolbar-edge="bottom"] #toolbar-teams {
-  margin-left: auto;
 }
 
 .team-btn {
@@ -2666,33 +2633,11 @@ kbd {
 .form-label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
 
 /* Header gear */
-#settings-btn-global { font-size: 16px; }
 
 /* ── Live terminal (full chat-area panel) ─────────────────────── */
-#terminal-panel {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  background: #1e2127;
-}
-#terminal-panel-header {
-  display: flex; align-items: center; gap: 8px;
-  padding: 8px 14px;
-  background: var(--bg-secondary);
-  border-bottom: 1px solid var(--border);
-  font-size: 12px;
-}
-#terminal-panel-title { color: var(--text-primary); font-weight: 500; }
-#terminal-panel-hint { color: var(--text-muted); flex: 1; }
-#terminal-drawer-close {
-  background: none; border: none; color: var(--text-secondary);
-  font-size: 18px; line-height: 1; cursor: pointer; padding: 0 4px;
-}
-#terminal-drawer-close:hover { color: var(--text-primary); }
-#terminal-host { flex: 1; min-height: 0; overflow: hidden; padding: 6px; }
-#terminal-host .xterm { width: 100%; height: 100%; }
-.terminal-toggle-btn { font-family: monospace; font-weight: 700; }
+/* The live terminal, where the messages were. */
+.terminal-view { flex: 1; min-height: 0; overflow: hidden; padding: 6px 10px; background: #1e2127; }
+.terminal-view .xterm { width: 100%; height: 100%; }
 .terminal-toggle-btn.active { color: var(--accent); opacity: 1; }
 
 /* Transient header notice ("Session restarted…"); shares the reconnect pill's slot. */
@@ -3368,9 +3313,6 @@ pre.has-code-copy:hover > .code-copy-btn { opacity: 0.85; }
 :root { font-family: var(--lp-font); }
 
 /* The shortcut bar: kept, quiet until wanted. */
-#app-toolbar { background: var(--lp-rail); }
-#app-toolbar .icon-btn { color: var(--lp-faint); transition: color .15s; }
-#app-toolbar .icon-btn:hover { color: var(--lp-text); }
 
 /* The channel list: tones, not boxes. */
 .chat-panel-root .sidebar { background: var(--lp-side); border-right: 0; }
@@ -3527,10 +3469,6 @@ pre.has-code-copy:hover > .code-copy-btn { opacity: 0.85; }
 }
 
 /* Shortcut bar: no rule under it; it is a darker band, nothing more. */
-#app[data-toolbar-edge] #app-toolbar { border-color: transparent; }
-#app-toolbar { padding: 4px 8px; gap: 2px; }
-#app-toolbar .icon-btn { border-radius: 8px; }
-#app-toolbar .icon-btn:hover { background: var(--lp-hover); }
 
 /* Settings: a reading column, sections separated by space. */
 .settings-panel { font-family: var(--lp-font); }
@@ -3641,4 +3579,120 @@ pre.has-code-copy:hover > .code-copy-btn { opacity: 0.85; }
   .prompt-pill .input-actions { display: none; }
   .prompt-pill { padding-left: 14px; }
   .agent-info .usage-bars-inline { display: none; }
+}
+
+/* ---- The rail, the name menu and the terminal switch, in the new layout's tones ---- */
+#app-toolbar { background: var(--lp-rail); }
+.rail-btn { color: var(--lp-faint); }
+.rail-btn:hover { color: var(--lp-text); background: var(--lp-hover); }
+#toolbar-places.has-places::before { background: var(--lp-line); }
+.team-button { color: var(--lp-soft); background: var(--lp-raised); }
+.team-button:hover { color: var(--lp-text); background: var(--lp-line); }
+
+/* Who is signed in, at the foot of the channel list (the web app's .nav-me). */
+.nav-me {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: auto 8px 8px;
+  padding: 7px 8px;
+  min-width: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.nav-me:hover, .nav-me[aria-expanded="true"] { background: var(--lp-raised); }
+.nav-me:focus-visible { outline: 2px solid var(--lp-accent); outline-offset: 1px; }
+.nav-me-initial {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--lp-text);
+  background: var(--lp-raised);
+}
+.nav-me:hover .nav-me-initial, .nav-me[aria-expanded="true"] .nav-me-initial { background: var(--lp-line); }
+.nav-me-name { flex: 1; font-size: 14px; color: var(--lp-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-me-more { flex-shrink: 0; display: grid; color: var(--lp-faint); opacity: 0; }
+.nav-me:hover .nav-me-more, .nav-me[aria-expanded="true"] .nav-me-more { opacity: 1; }
+
+.me-menu {
+  position: fixed;
+  z-index: 3000;
+  min-width: 216px;
+  padding: 6px;
+  background: var(--lp-raised);
+  border: 1px solid var(--lp-line);
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .28);
+}
+.me-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--lp-text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.me-menu-item .mi { flex: none; color: var(--lp-faint); }
+.me-menu-item:hover, .me-menu-item:focus-visible { background: var(--lp-line); outline: none; }
+.me-menu-item:hover .mi { color: var(--lp-text); }
+.me-menu-rule { height: 1px; margin: 6px 4px; background: var(--lp-line); }
+
+/* The terminal switch: the web app's icon button, blue while the terminal is up. */
+.agent-ctrl-btn.terminal-toggle-btn { color: var(--lp-faint); }
+.agent-ctrl-btn.terminal-toggle-btn:hover { color: var(--lp-text); }
+.agent-ctrl-btn.terminal-toggle-btn.active { color: var(--lp-accent); opacity: 1; }
+
+/* The command palette (Apps): the web app's panel, rows and faint icons. */
+#command-palette {
+  background: var(--lp-raised);
+  border: 1px solid var(--lp-line);
+  border-radius: 12px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, .4);
+  overflow: hidden;
+}
+#command-palette input { background: transparent; border: 0; border-bottom: 1px solid var(--lp-line); border-radius: 0; padding: 14px 16px; font-size: 15px; color: var(--lp-text); }
+.command-item { padding: 7px 16px; gap: 12px; font-size: 14px; color: var(--lp-text); border-radius: 0; }
+.command-item:hover, .command-item.selected { background: var(--lp-line); }
+.command-item .cmd-icon { display: grid; place-items: center; width: 20px; color: var(--lp-faint); }
+.command-item .cmd-shortcut { color: var(--lp-faint); font-size: 11px; }
+.command-item .cmd-pin.pinned { color: #f5c542; }
+
+/* The channel list fills the column and the name sits at its foot. */
+.chat-panel-root .sidebar { display: flex; flex-direction: column; }
+.chat-panel-root .sidebar .channel-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.chat-panel-root .sidebar .nav-me { margin-top: 6px; }
+/* Palette rows: the name takes the room, the shortcut and the star sit at the right. */
+#command-palette .command-item .cmd-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#command-palette .command-item .cmd-pin { flex: none; }
+/* The control row under the text box in a narrow pane: the terminal switch and the assistant
+   menu always stay (the switch is the way back from the terminal); the names give way. */
+.agent-info .power-btn, .agent-info .power-divider { flex: none; }
+.agent-info .to-pill, .agent-info .agent-model-btn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container (max-width: 340px) {
+  .agent-info .agent-model-btn { display: none; }
+}
+.agent-info .to-pill { flex: 0 1 auto; }
+@container (max-width: 340px) {
+  .agent-info { padding-left: 8px; padding-right: 8px; gap: 4px; }
 }

@@ -12,6 +12,9 @@
 import { getToolCallsExpanded } from "./display";
 import {
   hostFetch,
+  fetchMe,
+  signOutConnection,
+  signedInUser,
   fetchAgents,
   fetchChannels,
   fetchChannelMessages,
@@ -63,6 +66,8 @@ import { renderMarkdown } from "./markdown";
 import { openSettings, runOAuth } from "./settings";
 import { mountFirstRun } from "./first-run";
 import { openTerminal, isTerminalOpen, fitToGrid } from "./terminal";
+import { mi } from "./icons";
+import { getMode, setMode } from "./theme";
 import { brand } from "./brand";
 import { getWidgetContexts } from "./widget-context";
 
@@ -1008,6 +1013,8 @@ export class ChatPanel {
   onOpenSearch: ((tab?: string) => void) | null = null;
   /** Terminal toggle button in the channel header was clicked. */
   onToggleTerminal: (() => void) | null = null;
+  /** The app's version, for the name menu's Release Notes line (main.ts fills it in). */
+  appVersion = "";
   /** "Reload everything" (settings closed, onboarding CTA) — main.ts's loadInitialData. */
   onReload: (() => void) | null = null;
   /** An image inside a message was clicked (main.ts opens the lightbox). */
@@ -1111,6 +1118,9 @@ export class ChatPanel {
   /** Terminal toggle lives in the composer row now (re-rendered with it). */
   private terminalToggleBtn: HTMLButtonElement | null = null;
   private terminalActive = false;
+  private terminalViewEl!: HTMLDivElement;
+  private messagesWrapperEl!: HTMLDivElement;
+  private meBtn!: HTMLButtonElement;
 
   private readonly visibilityHandler = () => {
     if (document.visibilityState === "visible" && this.currentChannel) {
@@ -1206,6 +1216,11 @@ export class ChatPanel {
     this.inputArea = q<HTMLDivElement>(".input-area");
     this.scrollBtn = q<HTMLElement>(".scroll-to-bottom");
     this.contentHeader = q<HTMLElement>(".content-header");
+    this.terminalViewEl = q<HTMLDivElement>(".terminal-view");
+    this.messagesWrapperEl = q<HTMLDivElement>(".messages-wrapper");
+    this.meBtn = q<HTMLButtonElement>(".nav-me");
+    this.meBtn.querySelector(".nav-me-more")!.innerHTML = mi("unfold_more", 16);
+    this.meBtn.addEventListener("click", (e) => { e.stopPropagation(); this.toggleMeMenu(); });
     this.inputRow = q<HTMLDivElement>(".input-row");
   }
 
@@ -1472,7 +1487,101 @@ export class ChatPanel {
   /** Active-state for the terminal toggle button in this panel's composer row. */
   setTerminalButtonActive(active: boolean): void {
     this.terminalActive = active;
-    this.terminalToggleBtn?.classList.toggle("active", active);
+    this.paintTerminalButton();
+  }
+
+  /** The web app's switch: a terminal icon that becomes a chat icon while the terminal is up. */
+  private paintTerminalButton(): void {
+    const b = this.terminalToggleBtn;
+    if (!b) return;
+    b.classList.toggle("active", this.terminalActive);
+    b.innerHTML = mi(this.terminalActive ? "chat" : "terminal", 18);
+    b.title = this.terminalActive ? "Switch to chat view" : "Open terminal";
+  }
+
+  /** Put the live terminal where the messages are (or the messages back). Returns the element
+   *  the terminal draws into. The channel list, the header and the text box stay as they are. */
+  showTerminalView(on: boolean): HTMLDivElement {
+    this.terminalViewEl.style.display = on ? "" : "none";
+    this.messagesWrapperEl.style.display = on ? "none" : "";
+    this.setTerminalButtonActive(on);
+    return this.terminalViewEl;
+  }
+
+  // ---- The name at the foot of the channel list, and the menu behind it ----
+
+  /** Read who this workspace's server knows the person as. A server that is not signed in
+   *  shows "Sign in" there, so the way back is in the same place. */
+  private async refreshMe(): Promise<void> {
+    const conn = this.scope.connection;
+    const signedOut = conn.auth === "keycloak" && !(conn.refreshToken && signedInUser(conn));
+    const name = signedOut ? "" : ((await fetchMe(this.scope)) || signedInUser(conn) || "");
+    const label = name || (signedOut ? "Sign in" : "");
+    this.meBtn.style.display = label ? "" : "none";
+    this.meBtn.querySelector(".nav-me-initial")!.textContent = name ? name.charAt(0) : "?";
+    this.meBtn.querySelector(".nav-me-name")!.textContent = label;
+  }
+
+  private meMenuDismiss: ((ev: Event) => void) | null = null;
+
+  private closeMeMenu(): void {
+    document.querySelector(".me-menu")?.remove();
+    if (this.meMenuDismiss) {
+      document.removeEventListener("mousedown", this.meMenuDismiss, true);
+      document.removeEventListener("keydown", this.meMenuDismiss, true);
+      this.meMenuDismiss = null;
+    }
+    this.meBtn.setAttribute("aria-expanded", "false");
+  }
+
+  private toggleMeMenu(): void {
+    if (document.querySelector(".me-menu")) { this.closeMeMenu(); return; }
+    const conn = this.scope.connection;
+    const remote = conn.auth === "keycloak";
+    const signedIn = remote && !!(conn.refreshToken && signedInUser(conn));
+    const dark = getMode() === "dark";
+    const menu = document.createElement("div");
+    menu.className = "me-menu";
+    menu.setAttribute("role", "menu");
+    const item = (icon: string, label: string, action: () => void) => {
+      const b = document.createElement("button");
+      b.className = "me-menu-item";
+      b.setAttribute("role", "menuitem");
+      b.innerHTML = mi(icon, 17);
+      b.appendChild(Object.assign(document.createElement("span"), { textContent: label }));
+      b.addEventListener("click", () => { this.closeMeMenu(); action(); });
+      menu.appendChild(b);
+    };
+    const rule = () => menu.appendChild(Object.assign(document.createElement("div"), { className: "me-menu-rule" }));
+    item("settings", "Settings", () => openSettings(() => this.onReload?.()));
+    item("new_releases", `Release Notes${this.appVersion ? ` (${this.appVersion})` : ""}`, () => {
+      const url = "https://docs.lit.ai/reference/changelog/";
+      import("@tauri-apps/plugin-opener").then((m) => m.openUrl(url)).catch(() => window.open(url, "_blank"));
+    });
+    rule();
+    item(dark ? "light_mode" : "dark_mode", dark ? "Light mode" : "Dark mode", () => setMode(dark ? "light" : "dark"));
+    if (remote && signedIn) {
+      item("exit_to_app", `Sign out of ${conn.name}`, () => {
+        void signOutConnection(conn).then(() => window.location.reload());
+      });
+    } else if (remote) {
+      item("login", `Sign in to ${conn.name}`, () => openSettings(() => this.onReload?.()));
+    }
+    document.body.appendChild(menu);
+    // Above the name, left edges aligned, as the web app opens it.
+    const r = this.meBtn.getBoundingClientRect();
+    menu.style.left = `${Math.max(8, r.left)}px`;
+    menu.style.bottom = `${window.innerHeight - r.top + 6}px`;
+    this.meBtn.setAttribute("aria-expanded", "true");
+    const dismiss = (ev: Event) => {
+      const t = ev.target as Node;
+      if (ev instanceof KeyboardEvent ? ev.key === "Escape" : !menu.contains(t) && !this.meBtn.contains(t)) {
+        this.closeMeMenu();
+      }
+    };
+    this.meMenuDismiss = dismiss;
+    document.addEventListener("mousedown", dismiss, true);
+    document.addEventListener("keydown", dismiss, true);
   }
 
   private saveLocalChannels(): void {
@@ -2302,12 +2411,10 @@ export class ChatPanel {
 
     const termBtn = document.createElement("button");
     termBtn.className = "agent-ctrl-btn power-btn terminal-toggle-btn";
-    termBtn.title = "Toggle live terminal";
-    termBtn.textContent = ">_";
-    termBtn.classList.toggle("active", this.terminalActive);
     termBtn.addEventListener("click", () => this.onToggleTerminal?.());
     this.agentInfoEl.appendChild(termBtn);
     this.terminalToggleBtn = termBtn;
+    this.paintTerminalButton();
 
     const settingsBtn = document.createElement("button");
     settingsBtn.className = "agent-ctrl-btn power-btn settings-btn";
@@ -2653,7 +2760,7 @@ export class ChatPanel {
 
     const hints = document.createElement("div");
     hints.className = "welcome-hints";
-    hints.textContent = "⚙ credentials, agents & servers · >_ live terminal · 🔍 search";
+    hints.textContent = "Settings: your name, bottom left · live terminal: the button under the text box · 🔍 search";
     card.appendChild(hints);
     this.messagesEl.appendChild(card);
   }
@@ -3112,9 +3219,9 @@ export class ChatPanel {
     localStorage.setItem(this.scopedKey("lit-desktop-channel"), JSON.stringify({ id: channel.id, name: channel.name }));
     this.renderChannelHeader();
     // If the terminal is open, re-attach it to the newly-opened channel.
-    if (isTerminalOpen()) {
-      const host = document.getElementById("terminal-host");
-      if (host) { openTerminal(host, channel.id, this.scope.connection); setTimeout(fitToGrid, 60); }
+    if (this.terminalActive && isTerminalOpen()) {
+      openTerminal(this.terminalViewEl, channel.id, this.scope.connection);
+      setTimeout(fitToGrid, 60);
     }
     this.clearMessages();
 
@@ -3947,6 +4054,7 @@ export class ChatPanel {
   // --- Initial data load (chat's share of app startup) ---
 
   async loadInitialData(): Promise<void> {
+    void this.refreshMe();
     try {
       // Fetch agents, models, and channels in parallel
       const [agentsData, modelsData, remote] = await Promise.all([

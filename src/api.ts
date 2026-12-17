@@ -428,6 +428,39 @@ export function setActiveTeam(slug: string) {
   localStorage.setItem(TEAM_KEY, slug);
 }
 
+/** Who this workspace's server knows the person as (the name at the foot of the channel list). */
+export async function fetchMe(scope: Scope = activeScope()): Promise<string | null> {
+  try {
+    const conn = scope.connection;
+    await ensureFreshToken(conn);
+    const headers = new Headers();
+    if (conn.token) headers.set("Authorization", `Bearer ${conn.token}`);
+    const res = await hostFetch(`${conn.url}/api/me`, { headers });
+    if (!res.ok) return null;
+    return (await res.json())?.username || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Sign out of a server: end the session at the identity provider (best effort) and forget
+ *  the tokens. Linking this computer to the server is separate and stays as it is. */
+export async function signOutConnection(conn: Connection): Promise<void> {
+  if (conn.auth === "keycloak" && conn.refreshToken) {
+    try {
+      await hostFetch(`${oidcBase(conn)}/logout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ client_id: DEVICE_CLIENT_ID, refresh_token: conn.refreshToken }),
+      });
+    } catch { /* offline: the tokens are still forgotten here */ }
+  }
+  conn.token = undefined;
+  conn.refreshToken = undefined;
+  conn.tokenExpiresAt = undefined;
+  saveConnection(conn);
+}
+
 export async function fetchTeams(scope: Scope = activeScope()): Promise<TeamInfo[]> {
   return apiFetch<TeamInfo[]>("/organizations", undefined, scope);
 }

@@ -10,25 +10,16 @@
 
   <body>
     <div id="app">
-      <!-- App-level toolbar. Favorites rail + global controls. Right-click to reposition. -->
-      <div id="app-toolbar" title="Right-click to reposition">
-        <button id="toolbar-add" class="icon-btn header-btn" title="Add a shortcut">+</button>
+      <!-- The shortcut rail, the web app's: Apps at the top, starred commands under it,
+           starred workspaces at the foot. Always on the left. -->
+      <div id="app-toolbar">
+        <button id="toolbar-add" class="rail-btn" title="Apps (Ctrl+K)" aria-label="Apps"></button>
         <div id="toolbar-favorites"></div>
-        <button id="settings-btn-global" class="icon-btn header-btn" title="Settings">&#9881;</button>
-        <button id="theme-toggle" class="icon-btn header-btn" title="Toggle theme">&#9790;</button>
+        <div class="rail-spacer"></div>
+        <div id="toolbar-places"></div>
       </div>
       <main id="content">
         <div id="dockview-container"></div>
-        <!-- Live terminal — a full-area overlay over the dock for now; becomes a
-             dockable panel in a later step. -->
-        <div id="terminal-panel" style="display:none">
-          <div id="terminal-panel-header">
-            <span id="terminal-panel-title">Live terminal</span>
-            <span id="terminal-panel-hint">— you're driving the real session; type to steer it</span>
-            <button id="terminal-drawer-close" title="Close terminal">&times;</button>
-          </div>
-          <div id="terminal-host"></div>
-        </div>
         <!-- Chat panel content. ChatPanel.mount() clones this template into its
              dockview panel host; all lookups inside are per-instance (classes,
              not ids), so a future multi-instance UI can clone it repeatedly. -->
@@ -38,6 +29,13 @@
               <div class="channel-list">
                 <div class="section-label">Channels</div>
               </div>
+              <!-- Who is signed in to this workspace's server. The name opens what is about
+                   the person and the app, not a place to work (the web app's menu). -->
+              <button class="nav-me" aria-label="Account menu" style="display:none">
+                <span class="nav-me-initial"></span>
+                <span class="nav-me-name"></span>
+                <span class="nav-me-more"></span>
+              </button>
             </nav>
             <div class="sidebar-resize-handle"></div>
             <div class="chat-main">
@@ -62,6 +60,9 @@
                 <span class="scroll-arrow">&#8595;</span>
               </button>
             </div>
+            <!-- The live terminal takes the messages' place, as in the web app; the text box
+                 and its controls stay, and the same button switches back. -->
+            <div class="terminal-view" style="display:none"></div>
             <div class="input-resize-handle"></div>
             <div class="input-area">
               <!-- Composer controls row: To: ● agent ▾ · model ▾ · usage · caps | >_ ⚙ -->
