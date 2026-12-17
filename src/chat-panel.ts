@@ -1848,7 +1848,7 @@ export class ChatPanel {
     header.className = "message-header";
     // A reply is signed with the assistant's name, not its id.
     const who = msg.role === "user" ? "You"
-      : (this.agents.find((a) => a.id === msg.from)?.name || msg.from || this.currentAgent?.name || "Agent");
+      : this.agentDisplayName(msg.from);
 
     const authorSpan = document.createElement("span");
     authorSpan.className = "message-author";
@@ -2580,6 +2580,16 @@ export class ChatPanel {
     } catch (err) {
       console.error("Failed to change model:", err);
     }
+  }
+
+  /** The name a reply is signed with. A channel's own assistant on a team server is
+   *  filed as "<assistant>:<channel>" (claude:big-think); the web app shows "claude". */
+  private agentDisplayName(from?: string | null): string {
+    if (!from) return this.currentAgent?.name || "Agent";
+    const exact = this.agents.find((a) => a.id === from);
+    if (exact) return exact.name;
+    const base = from.split(":")[0];
+    return this.agents.find((a) => a.id === base)?.name || base;
   }
 
   /** Empty-channel onboarding card. Adapts to what's actually wired up so a

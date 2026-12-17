@@ -85,7 +85,13 @@ export class WindowManager {
     });
 
     this._disposables.push(
-      this._api.onDidLayoutChange(persistSoon),
+      // Also here: when the last panel of a second group closes, the remove event fires
+      // while that group still exists, so the strip stayed up over a single tab as an
+      // empty band (Ben, 2026-12-17). The layout change after it sees the final shape.
+      this._api.onDidLayoutChange(() => {
+        this._updateSingleTabHeaders();
+        persistSoon();
+      }),
       this._api.onDidAddPanel(() => {
         this._updateSingleTabHeaders();
         persistSoon();
