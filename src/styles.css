@@ -3359,6 +3359,14 @@ pre.has-code-copy:hover > .code-copy-btn { opacity: 0.85; }
 .chat-panel-root .message.assistant > .reactions-row,
 .chat-panel-root .message.assistant > .links-row { order: 3; }
 .chat-panel-root .message.assistant .header-spacer { display: none; }
+/* No reactions yet: the hover-only "add" control takes no row of its own; it sits in
+   the gap under the message (12/17: it held an empty line above the text box). */
+.chat-panel-root .message.assistant > .reactions-row:not(:has(.reaction-pill)) {
+  height: 0; margin: 0; position: relative; overflow: visible;
+}
+.chat-panel-root .message.assistant > .reactions-row:not(:has(.reaction-pill)) .add-reaction-btn {
+  position: absolute; left: -4px; top: 0;
+}
 .chat-panel-root .message-author { font-size: 12.5px; font-weight: 500; color: var(--lp-soft); }
 .chat-panel-root .message-time,
 .chat-panel-root .header-fav { font-size: 12.5px; color: var(--lp-faint); background: transparent; padding: 0; }
@@ -3419,7 +3427,7 @@ pre.has-code-copy:hover > .code-copy-btn { opacity: 0.85; }
 .chat-panel-root .scroll-to-bottom { background: var(--lp-raised); color: var(--lp-text); border: 0; }
 
 /* The composer: the same column, the box first, its controls quiet beneath. */
-.chat-panel-root .input-resize-handle { background: transparent; border: 0; }
+.chat-panel-root .input-resize-handle { display: none; }
 .chat-panel-root .input-area {
   display: flex; flex-direction: column; border-top: 0; background: var(--lp-page);
   width: 100%; max-width: calc(var(--lp-col) + 40px); margin: 0 auto; padding: 0 8px 8px;

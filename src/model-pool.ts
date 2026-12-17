@@ -64,7 +64,7 @@ export function backendsEquivalent(a: string, b: string): boolean {
 export async function buildModelPool(scope: Scope = activeScope()): Promise<PoolGroup[]> {
   const [modelsResp, creds] = await Promise.all([
     fetchModelsWithConstraints(scope),
-    listCredentials("local", scope).catch(() => [] as Credential[]),
+    listCredentials(scope.team, scope).catch(() => [] as Credential[]),
   ]);
   const catalogs = modelsResp.models || {};
   const constraints: Record<string, string[]> = modelsResp.constraints || {};

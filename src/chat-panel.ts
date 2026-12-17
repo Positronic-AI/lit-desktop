@@ -1089,7 +1089,6 @@ export class ChatPanel {
   private msgDataMap = new WeakMap<HTMLElement, { msg: RenderableMessage; parsed: ParsedContent }>();
 
   // Input area resize state
-  private inputAreaHeight = parseInt(localStorage.getItem("lit-input-height") || "0");
 
   // Refresh intervals (started on mount, stopped on dispose)
   private sidebarRefreshInterval: ReturnType<typeof setInterval> | null = null;
@@ -1110,7 +1109,6 @@ export class ChatPanel {
   private sidebarResizeHandle!: HTMLDivElement;
   private sidebarExpandBtn!: HTMLButtonElement;
   private cancelStreamBtn!: HTMLButtonElement;
-  private inputResizeHandle!: HTMLDivElement;
   private inputArea!: HTMLDivElement;
   private scrollBtn!: HTMLElement;
   private contentHeader!: HTMLElement;
@@ -1212,7 +1210,6 @@ export class ChatPanel {
     this.sidebarResizeHandle = q<HTMLDivElement>(".sidebar-resize-handle");
     this.sidebarExpandBtn = q<HTMLButtonElement>(".sidebar-expand-btn");
     this.cancelStreamBtn = q<HTMLButtonElement>(".cancel-stream-btn");
-    this.inputResizeHandle = q<HTMLDivElement>(".input-resize-handle");
     this.inputArea = q<HTMLDivElement>(".input-area");
     this.scrollBtn = q<HTMLElement>(".scroll-to-bottom");
     this.contentHeader = q<HTMLElement>(".content-header");
@@ -1384,30 +1381,9 @@ export class ChatPanel {
       });
     }
 
-    // Input area resize
-    if (this.inputAreaHeight > 0) {
-      this.inputArea.style.height = this.inputAreaHeight + "px";
-    }
-    this.inputResizeHandle.addEventListener("mousedown", (e) => {
-      e.preventDefault();
-      const startY = e.clientY;
-      const startH = this.inputArea.offsetHeight;
-
-      const onMove = (ev: MouseEvent) => {
-        const newH = Math.max(80, Math.min(500, startH - (ev.clientY - startY)));
-        this.inputArea.style.height = newH + "px";
-        this.inputAreaHeight = newH;
-      };
-
-      const onUp = () => {
-        document.removeEventListener("mousemove", onMove);
-        document.removeEventListener("mouseup", onUp);
-        localStorage.setItem("lit-input-height", String(this.inputAreaHeight));
-      };
-
-      document.addEventListener("mousemove", onMove);
-      document.addEventListener("mouseup", onUp);
-    });
+    // The composer sizes itself to its text, as in the web app. The old drag-to-resize
+    // height is no longer applied: in the new layout it only left dead space under the
+    // controls (a height saved before 2.6.10 did exactly that, 12/17).
   }
 
   // --- Sidebar ---
