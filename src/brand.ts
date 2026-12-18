@@ -9,6 +9,7 @@ export interface Brand {
   windowTitle: string; // webview document title
   sidecarName: string; // Tauri sidecar basename (must match externalBin in the build)
   logo?: string;       // optional wordmark shown in the empty state (served from public/)
+  barLogo?: string;    // shown beside the Apps button when the shortcut bar is horizontal (the web app's)
   // Support-log dropbox: where "Send Logs to Support" uploads. The token is a
   // deliberately-public WRITE-ONLY credential (rate-limited dropbox — nothing
   // readable behind it); it must match LIT_SUPPORT_DROP_TOKEN on that server.
@@ -22,6 +23,7 @@ const BRANDS: Record<string, Brand> = {
     displayName: "LIT",
     windowTitle: "LIT",
     sidecarName: "lit-server",
+    barLogo: "/lit-logo.png",
     // app.lit.ai is an NPM proxy host (added 2026-08-12) — today it fronts
     // the dev node; the domain is the stable interface, the target moves
     // freely behind it (one-node model).
@@ -34,6 +36,7 @@ const BRANDS: Record<string, Brand> = {
     windowTitle: "JovAI",
     sidecarName: "jovai-server",
     logo: "/jovai-logo.png",
+    barLogo: "/jovai-logo.png",
     supportLogUrl: "https://app.jov.ai/mux/support/logs",
     supportDropToken: "sptk_jovai_17cd90f86c1555bbc5d481fe2bdcd397d47297a8",
   },

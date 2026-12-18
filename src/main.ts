@@ -1024,6 +1024,13 @@ let railReady = false;
 function setupAppToolbar(): void {
   railReady = true;
   const addBtn = document.getElementById("toolbar-add");
+  const barLogo = document.getElementById("toolbar-logo") as HTMLImageElement | null;
+  if (barLogo && brand.barLogo) {
+    barLogo.alt = brand.displayName;
+    barLogo.onerror = () => { barLogo.hidden = true; };
+    barLogo.src = brand.barLogo;
+    barLogo.hidden = false;
+  }
   if (addBtn) {
     addBtn.innerHTML = mi("apps");
     addBtn.addEventListener("click", () => openCommandPalette());
