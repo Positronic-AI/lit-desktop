@@ -1049,12 +1049,17 @@ export async function fetchUsage(backendId: string, agentId: string, scope: Scop
   return apiFetch<UsageReport>(`/backends/${backendId}/usage${q}`, undefined, scope);
 }
 
-export async function cancelStream(streamId: string, scope: Scope = activeScope()): Promise<void> {
-  await hostFetch(`${scope.connection.url}/mux/streams/${streamId}/cancel`, {
+/** Stop, the web app's: end this person's reply in flight for the agent in this channel.
+ *  The server stops it where it runs, keeps what was said and announces the end on the
+ *  channel socket. (A reply start on that socket carries no stream id, so the old
+ *  per-stream route was never reachable from the Stop button.) */
+export async function stopReply(agentId: string, channelId: string, scope: Scope = activeScope()): Promise<void> {
+  const res = await hostFetch(`${scope.connection.url}/mux/agents/${encodeURIComponent(agentId)}/cancel`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders(scope.connection) },
-    body: JSON.stringify({}),
+    body: JSON.stringify({ channel_id: channelId }),
   });
+  if (!res.ok) throw new Error(`Stop failed: ${res.status}`);
 }
 
 export async function uploadImage(file: File, channelId?: string, scope: Scope = activeScope()): Promise<{ url: string; filename: string }> {

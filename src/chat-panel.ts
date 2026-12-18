@@ -46,7 +46,7 @@ import {
   getAgent,
   listCredentials,
   type Credential,
-  cancelStream,
+  stopReply,
   restartChannelSession,
   uploadImage,
   uploadFile,
@@ -1047,6 +1047,9 @@ export class ChatPanel {
   private userIsScrolledUp = false;
   private streamingChannels = new Set<string>();
   private activeStreamId: string | null = null;
+  private lastStreamEndContent = "";
+  private lastStreamEndAt = 0;
+  private streamAgentId: string | null = null;   // whose reply is in flight here (stream_start says)
 
   // Agent control state
   private backendModels: Record<string, BackendModel[]> = {};
@@ -1333,19 +1336,27 @@ export class ChatPanel {
     this.sendBtn.addEventListener("click", () => this.handleSend());
 
     this.cancelStreamBtn.addEventListener("click", async () => {
-      if (this.activeStreamId) {
-        try {
-          await cancelStream(this.activeStreamId, this.scope);
-        } catch { /* non-critical */ }
+      const ch = this.currentChannel;
+      const agentId = this.streamAgentId || this.currentAgent?.id;
+      if (!ch || !agentId || this.cancelStreamBtn.disabled) return;
+      this.cancelStreamBtn.disabled = true;
+      let asked = true;
+      try {
+        await stopReply(agentId, ch.id, this.scope);
+      } catch { asked = false; }
+      // The server ends the reply and says so on the socket (stream_end), which puts the
+      // screen right. If the request failed, or no end arrives, stop showing a reply here.
+      const tidy = (): void => {
+        if (this.currentChannel?.id !== ch.id || !this.streamingChannels.has(ch.id) || !this.cancelStreamBtn.disabled) return;
         this.activeStreamId = null;
         this.cancelStreamBtn.style.display = "none";
+        this.cancelStreamBtn.disabled = false;
         this.finalizeStream();
-        if (this.currentChannel) {
-          this.streamingChannels.delete(this.currentChannel.id);
-          clearBusy(`stream:${this.currentChannel.id}`);
-          this.renderSidebarIndicators();
-        }
-      }
+        this.streamingChannels.delete(ch.id);
+        clearBusy(`stream:${ch.id}`);
+        this.renderSidebarIndicators();
+      };
+      if (asked) setTimeout(tidy, 10000); else tidy();
     });
 
     // Image paste
@@ -3184,13 +3195,15 @@ export class ChatPanel {
     const left = this.currentChannel;
     if (left && left.id !== channel.id && this.streamingChannels.delete(left.id)) clearBusy(`stream:${left.id}`);
     this.activeStreamId = null;
+    this.streamAgentId = null;
     this.cancelStreamBtn.style.display = "none";
+    this.cancelStreamBtn.disabled = false;
     this.currentChannel = channel;
     this.renderSidebarIndicators();
     // Batches can be started outside chat (the app's own UI, or a direct POST —
     // how the TCF resumes were driven), so a chat-action hook alone would miss
     // them. Checking on open costs one request and exits immediately if idle.
-    watchOrchestration(this.scope.connection, channel.id);
+    if (this.scope.connection.id === "local") watchOrchestration(this.scope.connection, channel.id);
     this.channelTitle.textContent = channel.name;
     localStorage.setItem(this.scopedKey("lit-desktop-channel"), JSON.stringify({ id: channel.id, name: channel.name }));
     this.renderChannelHeader();
@@ -3340,10 +3353,14 @@ export class ChatPanel {
         } else if (data.type === "stream_start") {
           this.renderLimitBanner(null);   // a new reply: it says again if the credential is still dry
           this.streamingChannels.add(channelId);
-          markBusy(`stream:${channelId}`, `${this.currentChannel?.name || channelId} — agent is replying`);
+          // Only work on this computer's own engine stops when the app closes; a reply on a
+          // team server carries on there, so it is not something to warn about at close.
+          if (this.scope.connection.id === "local") markBusy(`stream:${channelId}`, `${this.currentChannel?.name || channelId} — agent is replying`);
           this.activeStreamId = data.stream_id || null;
+          this.streamAgentId = typeof data.agent_id === "string" && data.agent_id ? data.agent_id : null;
           this.renderSidebarIndicators();
           this.showTypingIndicator(data.agent_id);
+          this.cancelStreamBtn.disabled = false;
           this.cancelStreamBtn.style.display = "";
         } else if (data.type === "stream_chunk" && data.content) {
           this.appendStreamToken(data.content);
@@ -3364,6 +3381,13 @@ export class ChatPanel {
           // Prefer the authoritative content carried on stream_end (JSONL-sourced)
           // over the accumulated chunks — this recovers the full response even if
           // some live chunks were missed in transit.
+          // A stopped reply's end arrives twice WITH its text both times; the second would
+          // open a new, empty-looking bubble under the reply already closed.
+          const repeat = !this.streamingEl && typeof data.content === "string" && !!data.content
+            && data.content === this.lastStreamEndContent && Date.now() - this.lastStreamEndAt < 5000;
+          this.lastStreamEndContent = typeof data.content === "string" ? data.content : "";
+          this.lastStreamEndAt = Date.now();
+          if (repeat) { this.cancelStreamBtn.style.display = "none"; this.cancelStreamBtn.disabled = false; return; }
           if (typeof data.content === "string" && data.content) {
             this.setStreamContent(data.content);
           }
@@ -3371,6 +3395,7 @@ export class ChatPanel {
           this.finalizeStream();
           this.lastStreamEndTime = hadContent ? Date.now() : 0;
           this.cancelStreamBtn.style.display = "none";
+          this.cancelStreamBtn.disabled = false;
         }
       } catch {
         // Non-JSON message, ignore
@@ -3453,7 +3478,7 @@ export class ChatPanel {
       if (!res.ok) throw new Error(body?.detail || `HTTP ${res.status}`);
       // Hold a busy marker for as long as it runs, so closing the window
       // mid-batch asks first (a vetting batch is 20+ minutes of work).
-      watchOrchestration(this.scope.connection, channelId);
+      if (this.scope.connection.id === "local") watchOrchestration(this.scope.connection, channelId);
       ack({ success: true, name: body?.name, state: body?.state });
     } catch (e: any) {
       ack({ success: false, message: e?.message || "Failed to start orchestration" });
