@@ -10,13 +10,11 @@
 
   <body>
     <div id="app">
-      <!-- The shortcut rail, the web app's: Apps at the top, starred commands under it,
-           starred workspaces at the foot. Always on the left. -->
+      <!-- The shortcut rail, the web app's: Apps first, then the starred commands. Its edge
+           is a Display setting (data-toolbar-edge on #app). -->
       <div id="app-toolbar">
         <button id="toolbar-add" class="rail-btn" title="Apps (Ctrl+K)" aria-label="Apps"></button>
         <div id="toolbar-favorites"></div>
-        <div class="rail-spacer"></div>
-        <div id="toolbar-places"></div>
       </div>
       <main id="content">
         <div id="dockview-container"></div>

@@ -972,10 +972,11 @@ function setupDock(): void {
   });
 }
 
-// The shortcut rail, built as the web app builds its own: Apps at the top (the command
-// palette), the commands starred in the palette under it, and the starred workspaces at the
-// foot as lettered squares. It is always on the left: the four-edge choice went on 2026-12-17
-// (one rail to keep right, and the web app's default).
+// The shortcut rail, built as the web app builds its own: Apps first (the command palette),
+// then every command starred in the palette, in the order starred. A starred workspace is a
+// shortcut like any other (2026-12-18: no place of its own, no look of its own); having no
+// icon, it shows its initial. Which edge the rail sits on is Settings → Display → Toolbar
+// position, the web app's setting.
 const TOOLBAR_FAV_KEY = "lit-desktop-toolbar-favorites";
 
 function toolbarFavorites(): string[] {
@@ -992,24 +993,22 @@ function toggleFavorite(id: string): void {
   localStorage.setItem(TOOLBAR_FAV_KEY, JSON.stringify(favs));
   renderToolbarFavorites();
 }
-/** Render the starred commands and workspaces. Stale ids (a channel or agent that no longer
- *  exists) silently drop since the command won't resolve. */
+/** Render the starred commands. Stale ids (a channel or agent that no longer exists)
+ *  silently drop since the command won't resolve. */
 function renderToolbarFavorites(): void {
   const host = document.getElementById("toolbar-favorites");
-  const places = document.getElementById("toolbar-places");
-  if (!host || !places) return;
+  if (!host) return;
   host.innerHTML = "";
-  places.innerHTML = "";
   const byId = new Map(getCommands().map((c) => [c.id, c]));
   for (const id of toolbarFavorites()) {
     const cmd = byId.get(id);
     if (!cmd) continue;
-    const isPlace = id.startsWith("place-");
     const btn = document.createElement("button");
-    btn.className = isPlace ? "team-button" : "rail-btn";
-    btn.title = isPlace ? cmd.label.replace(/^Open workspace tab: /, "") : cmd.label;
-    btn.setAttribute("aria-label", btn.title);
-    if (cmd.mi && !isPlace) btn.innerHTML = mi(cmd.mi); else btn.textContent = cmd.icon;
+    btn.className = "rail-btn";
+    btn.title = cmd.label;
+    btn.setAttribute("aria-label", cmd.label);
+    if (cmd.mi) btn.innerHTML = mi(cmd.mi);
+    else { btn.textContent = cmd.icon; if (/^[A-Za-z0-9?]$/.test(cmd.icon)) btn.classList.add("rail-letter"); }
     btn.addEventListener("click", () => cmd.action());
     // Right-click a shortcut to remove it.
     btn.addEventListener("contextmenu", (e) => {
@@ -1017,9 +1016,8 @@ function renderToolbarFavorites(): void {
       e.stopPropagation();
       toggleFavorite(id);
     });
-    (isPlace ? places : host).appendChild(btn);
+    host.appendChild(btn);
   }
-  places.classList.toggle("has-places", places.childElementCount > 0);
 }
 
 let railReady = false;
@@ -1030,7 +1028,6 @@ function setupAppToolbar(): void {
     addBtn.innerHTML = mi("apps");
     addBtn.addEventListener("click", () => openCommandPalette());
   }
-  localStorage.removeItem("lit-desktop-toolbar-edge"); // the retired four-edge choice
   renderToolbarFavorites();
 }
 

@@ -3,7 +3,7 @@
 
 import { ask } from "@tauri-apps/plugin-dialog";
 import { COLOR_PRESETS, DEFAULT_COLORS, PRESET_NAMES, activeColors, clearCustom, getCustom, getMode, getPreset, setCustomColor, setMode, setPreset, type ColorPreset, type Five, type ThemeMode } from "./theme";
-import { DENSITIES, WIDTHS, getDensity, getMessageWidth, getToolCallsExpanded, setDensity, setMessageWidth, setToolCallsExpanded } from "./display";
+import { DENSITIES, TOOLBAR_POSITIONS, WIDTHS, getDensity, getMessageWidth, getToolCallsExpanded, getToolbarPosition, setDensity, setMessageWidth, setToolCallsExpanded, setToolbarPosition } from "./display";
 import { renderConnectionsTab, renderSecretsTab } from "./accounts";
 import { renderComputersTab } from "./computers-tab";
 import { renderMobileTab } from "./mobile-tab";
@@ -253,6 +253,7 @@ function renderDisplayTab(): void {
   lab.appendChild(el("span", "", "Expand by default"));
   body.appendChild(lab);
   body.appendChild(el("div", "display-hint", "List every tool call in a reply without a click. Applies to messages drawn from now on."));
+  choice("Toolbar position", "Which edge of the window the shortcut bar sits on.", "toolbar", TOOLBAR_POSITIONS, getToolbarPosition(), setToolbarPosition);
 }
 
 // Theme: the web app's Theme section (mode + color preset), same presets.

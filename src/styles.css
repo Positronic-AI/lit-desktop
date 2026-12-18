@@ -69,9 +69,12 @@ body {
   height: 100vh;
   width: 100vw;
 }
-/* The shortcut rail: the web app's, always on the left. 40px icon buttons in a 48px rail,
-   icons at 20px and faint until wanted; starred workspaces as lettered squares at the foot. */
+/* The shortcut rail: the web app's. 40px icon buttons in a 48px rail, icons at 20px and faint
+   until wanted. It sits on the edge chosen in Settings → Display (left unless chosen). */
 #app { flex-direction: row; }
+#app[data-toolbar-edge="right"] { flex-direction: row-reverse; }
+#app[data-toolbar-edge="top"] { flex-direction: column; }
+#app[data-toolbar-edge="bottom"] { flex-direction: column-reverse; }
 #app-toolbar {
   display: flex;
   flex-direction: column;
@@ -82,13 +85,20 @@ body {
   box-sizing: border-box;
   background: var(--bg-secondary);
   z-index: 10;
+  overflow: hidden;
   -webkit-app-region: no-drag;
 }
-#toolbar-favorites, #toolbar-places { display: flex; flex-direction: column; align-items: center; }
-.rail-spacer { flex: 1 1 auto; }
+#toolbar-favorites { display: flex; flex-direction: column; align-items: center; min-width: 0; min-height: 0; }
+#app[data-toolbar-edge="top"] #app-toolbar,
+#app[data-toolbar-edge="bottom"] #app-toolbar { flex-direction: row; width: 100%; height: 48px; }
+#app[data-toolbar-edge="top"] #toolbar-favorites,
+#app[data-toolbar-edge="bottom"] #toolbar-favorites { flex-direction: row; }
+#app[data-toolbar-edge="top"] #content,
+#app[data-toolbar-edge="bottom"] #content { min-height: 0; }
 .rail-btn {
   width: 40px;
   height: 40px;
+  flex: none;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -102,31 +112,9 @@ body {
   transition: color .15s, background-color .15s;
 }
 .rail-btn:hover { color: var(--text-primary); background: var(--channel-active); }
-.rail-btn:focus-visible, .team-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-#toolbar-places.has-places::before {
-  content: "";
-  width: 24px;
-  height: 1px;
-  margin: 6px 0;
-  background: var(--border);
-}
-.team-button {
-  width: 38px;
-  height: 38px;
-  margin: 2px 0;
-  padding: 0;
-  border: 0;
-  border-radius: 10px;
-  font: inherit;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 38px;
-  color: var(--text-secondary);
-  background: var(--channel-active);
-  cursor: pointer;
-  transition: background-color .15s, color .15s;
-}
-.team-button:hover { color: var(--text-primary); background: var(--border); }
+.rail-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* A shortcut with no icon (a workspace) shows its initial, at the icons' weight. */
+.rail-btn.rail-letter { font-size: 15px; font-weight: 600; }
 
 
 /* Lightweight context menu (used for toolbar position). */
@@ -3593,9 +3581,6 @@ pre.has-code-copy:hover > .code-copy-btn { opacity: 0.85; }
 #app-toolbar { background: var(--lp-rail); }
 .rail-btn { color: var(--lp-faint); }
 .rail-btn:hover { color: var(--lp-text); background: var(--lp-hover); }
-#toolbar-places.has-places::before { background: var(--lp-line); }
-.team-button { color: var(--lp-soft); background: var(--lp-raised); }
-.team-button:hover { color: var(--lp-text); background: var(--lp-line); }
 
 /* Who is signed in, at the foot of the channel list (the web app's .nav-me). */
 .nav-me {
