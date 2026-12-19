@@ -80,7 +80,11 @@ _RUNTIME_DEPS = [
 hiddenimports += _RUNTIME_DEPS
 # Packages with lazily-imported submodules / bundled data need a full collect so
 # nothing is missed (starlette powers fastapi; certifi handled above).
-for _pkg in ('fastapi', 'starlette', 'anthropic', 'mcp', 'fastmcp'):
+# asyncssh 2.25.0 (2026-12) loads its key modules by name at import
+# (`import_module('.sk_eddsa', ...)`), which no import trace can see: every desktop
+# build made after that release died at start with "No module named
+# 'asyncssh.sk_eddsa'" (Windows test package, 2026-12-19).
+for _pkg in ('fastapi', 'starlette', 'anthropic', 'mcp', 'fastmcp', 'asyncssh'):
     try:
         hiddenimports += collect_submodules(_pkg)
     except Exception:
