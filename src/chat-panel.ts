@@ -3755,7 +3755,10 @@ export class ChatPanel {
   }
 
   private removeTypingIndicator(): void {
-    const dots = this.messagesEl.querySelector(".typing-dots");
+    // The progress line takes the dots' place while a reply is thought about; a reply that
+    // ends with no text (stopped before its first word) must not leave that line behind,
+    // frozen at its last count (Windows test, 2026-12-19: "Percolating… (41s)" stayed).
+    const dots = this.messagesEl.querySelector(".typing-dots, .spinner-line");
     if (dots) {
       const msg = dots.closest(".message");
       if (msg && !this.streamingText) msg.remove();
