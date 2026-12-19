@@ -3693,3 +3693,26 @@ pre.has-code-copy:hover > .code-copy-btn { opacity: 0.85; }
 @container (max-width: 340px) {
   .agent-info { padding-left: 8px; padding-right: 8px; gap: 4px; }
 }
+
+/* A team server's "+": the new channel's name is typed in the list itself. */
+.new-channel-row { cursor: text; }
+.new-channel-input {
+  flex: 1; min-width: 0; background: transparent; border: 0; outline: 0;
+  color: var(--text-primary); font: inherit; padding: 0;
+  border-bottom: 1px solid var(--accent, #6ea8fe);
+}
+.new-channel-input::placeholder { color: var(--text-muted); }
+
+/* LIT's own mark is dark blue: on the dark theme's bar it all but vanished
+   (Windows test, 2026-12-19). Draw it white there, as the web app's welcome does.
+   A partner's logo is left as supplied. */
+:root:not([data-theme="light"]) #toolbar-logo.own-mark { filter: brightness(0) invert(1); }
+
+/* A server row in a narrow Settings panel (three panels sharing the window,
+   Windows test 2026-12-19): the address ran under "Connected" and the buttons.
+   The address may break, and the status and buttons drop to their own line
+   when the name side needs the width. */
+.conn-head { flex-wrap: wrap; }
+.conn-head .cred-head-left { flex: 1 1 180px; }
+.conn-head .cred-badge { overflow-wrap: anywhere; min-width: 0; }
+.conn-head .conn-head-right { margin-left: auto; }

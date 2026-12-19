@@ -1029,6 +1029,7 @@ function setupAppToolbar(): void {
     barLogo.alt = brand.displayName;
     barLogo.onerror = () => { barLogo.hidden = true; };
     barLogo.src = brand.barLogo;
+    barLogo.classList.toggle("own-mark", brand.id === "litai");
     barLogo.hidden = false;
   }
   if (addBtn) {
@@ -1441,7 +1442,7 @@ interface Command {
 
 function getCommands(): Command[] {
   const cmds: Command[] = [
-    { id: "open-folder", label: "Open Folder", icon: "📂", mi: "folder_open", action: () => activeChat().handleOpenFolder() },
+    { id: "open-folder", label: "Open Folder", icon: "📂", mi: "folder_open", action: () => activeChat().handleAddChannel() },
     { id: "open-file", label: "Open File…", icon: "📄", mi: "description", shortcut: "Ctrl+O", action: handleOpenFile },
     { id: "search-channel", label: "Search in Channel…", icon: "🔍", mi: "search", shortcut: "Ctrl+F", action: openSearch },
     { id: "toggle-sidebar", label: "Toggle Sidebar", icon: "◧", shortcut: "Ctrl+\\", action: () => activeChat().toggleSidebar() },

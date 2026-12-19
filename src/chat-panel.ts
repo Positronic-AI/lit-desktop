@@ -23,6 +23,7 @@ import {
   createChannelWebSocket,
   markChannelRead,
   openFolder,
+  createChannel,
   setChannelAgent,
   getChannelConfig,
   getChannelModelOverride,
@@ -2720,6 +2721,15 @@ export class ChatPanel {
         `${escapeHtml(agent.model)} on ${escapeHtml(server)}, signed in and ready. ` +
         `It can run commands, read and edit files, and work alongside you here.</p>` +
         `<p>Type below to say hello.</p>`;
+    } else if (agent && this.scope.connection.id !== "local" && authState !== "token_expired") {
+      // On a team server the AI sign-in is the server's business (a shared team
+      // key answers "not signed in" for the member's own name), and Settings on
+      // this computer is not where it would be fixed. Say what is true.
+      card.innerHTML =
+        title +
+        `<p><strong>${escapeHtml(agent.name)}</strong> is in this channel, running ` +
+        `${escapeHtml(agent.model)} on ${escapeHtml(server)}.</p>` +
+        `<p>Type below to say hello.</p>`;
     } else if (agent) {
       const why =
         authState === "token_expired" ? "its AI sign-in has expired" :
@@ -3029,7 +3039,67 @@ export class ChatPanel {
     this.renderAgentInfo();
   }
 
-  // --- Folder opening ---
+  // --- Adding a channel ---
+
+  /** Text of the channel name being typed in the sidebar (a team server's "+"),
+   *  or null when no name is being asked for. Kept here, not in the DOM: the
+   *  sidebar is redrawn every 15 s and the half-typed name must survive that. */
+  private newChannelDraft: string | null = null;
+
+  /** "+" in the sidebar, and the palette's command. On this computer a channel
+   *  is a folder, so it asks for one. On a team server the channel lives on the
+   *  server: a folder of THIS computer means nothing there (until 2.6.14 the
+   *  button opened this computer's folder picker all the same), so it asks for
+   *  a name, as the web app does. */
+  async handleAddChannel(): Promise<void> {
+    if (this.scope.connection.id === "local") return this.handleOpenFolder();
+    if (this.newChannelDraft === null) this.newChannelDraft = "";
+    this.expandSidebarForNaming();
+    this.renderSidebar(mergeChannels(this.localChannels, this.channelListCache));
+  }
+
+  private expandSidebarForNaming(): void {
+    const sb = this.root?.querySelector(".sidebar") as HTMLElement | null;
+    if (sb?.classList.contains("collapsed")) sb.classList.remove("collapsed");
+  }
+
+  private async createNamedChannel(raw: string): Promise<void> {
+    const name = raw.trim();
+    this.newChannelDraft = null;
+    if (!name) { this.renderSidebar(mergeChannels(this.localChannels, this.channelListCache)); return; }
+    try {
+      const made = await createChannel(name, this.scope);
+      const remote = await fetchChannels(this.scope);
+      this.channelListCache = remote;
+      this.renderSidebar(mergeChannels(this.localChannels, remote));
+      const ch = remote.find((c) => c.id === made.id) ?? { id: made.id, name, unreadCount: 0 };
+      await this.openChannel(ch);
+    } catch (err) {
+      this.renderSidebar(mergeChannels(this.localChannels, this.channelListCache));
+      this.renderMessage({ role: "system", content: `Could not create the channel: ${err instanceof Error ? err.message : String(err)}` });
+    }
+  }
+
+  private renderNewChannelRow(): void {
+    if (this.newChannelDraft === null) return;
+    const row = document.createElement("div");
+    row.className = "channel-item new-channel-row";
+    row.innerHTML = `<span class="channel-icon">#</span><input class="new-channel-input" type="text" maxlength="60" placeholder="Channel name" spellcheck="false">`;
+    const input = row.querySelector("input") as HTMLInputElement;
+    input.value = this.newChannelDraft;
+    input.addEventListener("input", () => { this.newChannelDraft = input.value; });
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); void this.createNamedChannel(input.value); }
+      else if (e.key === "Escape") {
+        e.preventDefault(); e.stopPropagation();
+        this.newChannelDraft = null;
+        this.renderSidebar(mergeChannels(this.localChannels, this.channelListCache));
+      }
+    });
+    this.channelList.appendChild(row);
+    // Redraws land here too: keep the caret at the end of what was typed.
+    requestAnimationFrame(() => { input.focus(); input.setSelectionRange(input.value.length, input.value.length); });
+  }
 
   async handleOpenFolder(): Promise<void> {
     const selected = await open({ directory: true, title: "Open project folder" });
@@ -3062,10 +3132,12 @@ export class ChatPanel {
     // Section header with add menu
     const header = document.createElement("div");
     header.className = "section-header";
-    header.innerHTML = `<span class="section-label">Channels</span><button class="icon-btn section-add-btn" title="Open folder">+</button><button class="icon-btn section-hide-btn" title="Hide navigation">&times;</button>`;
-    header.querySelector(".section-add-btn")!.addEventListener("click", () => this.handleOpenFolder());
+    const onServer = this.scope.connection.id !== "local";
+    header.innerHTML = `<span class="section-label">Channels</span><button class="icon-btn section-add-btn" title="${onServer ? "New channel" : "Open folder"}">+</button><button class="icon-btn section-hide-btn" title="Hide navigation">&times;</button>`;
+    header.querySelector(".section-add-btn")!.addEventListener("click", () => void this.handleAddChannel());
     header.querySelector(".section-hide-btn")!.addEventListener("click", () => this.collapseSidebar());
     this.channelList.appendChild(header);
+    this.renderNewChannelRow();
 
     // Nesting (webapp parity): a child channel sits under its parent with a ↳,
     // in the parent's slot; a child whose parent isn't listed stays top-level.
@@ -3102,7 +3174,7 @@ export class ChatPanel {
       this.channelList.appendChild(item);
     }
 
-    if (channels.length === 0) {
+    if (channels.length === 0 && this.newChannelDraft === null) {
       const empty = document.createElement("div");
       empty.className = "sidebar-empty";
       empty.textContent = "No channels yet";
@@ -4130,10 +4202,37 @@ export class ChatPanel {
         await this.openChannel(target);
       } else {
         this.clearMessages();
-        this.renderMessage({ role: "system", content: "Open a project folder to get started. Click \"+ Open Folder\" in the sidebar." });
+        this.renderMessage({ role: "system", content: this.scope.connection.id === "local"
+          ? "Open a project folder to get started. Click \"+\" beside Channels in the sidebar."
+          : `No channels on ${this.scope.connection.name} yet. Click \"+\" beside Channels in the sidebar to create one.` });
       }
     } catch (err) {
-      this.renderMessage({ role: "system", content: `Failed to load data: ${err}` });
+      // The start-up placeholder must not outlive a failed load: it kept saying
+      // "Starting the local backend…" beside the error (2026-12-19).
+      this.clearMessages();
+      if (this.scope.connection.id !== "local" && String(err).includes("AUTH_REQUIRED")) {
+        this.renderSignedOutCard();
+      } else {
+        this.renderMessage({ role: "system", content: `Failed to load data: ${err}` });
+      }
     }
+  }
+
+  /** A team server whose sign-in has run out: say so, with the way back. Until
+   *  2.6.14 this was "Failed to load data: Error: AUTH_REQUIRED: 401 from …". */
+  private renderSignedOutCard(): void {
+    const name = this.scope.connection.name;
+    const card = document.createElement("div");
+    card.className = "welcome-card";
+    card.innerHTML =
+      `<div class="welcome-title">Sign in to ${escapeHtml(name)}</div>` +
+      `<p>Your sign-in to ${escapeHtml(name)} has ended, so its channels cannot be shown. ` +
+      `Nothing on the server is lost.</p>`;
+    const btn = document.createElement("button");
+    btn.className = "welcome-settings-btn";
+    btn.textContent = "Sign in";
+    btn.addEventListener("click", () => openSettings(() => this.onReload?.()));
+    card.appendChild(btn);
+    this.messagesEl.appendChild(card);
   }
 }

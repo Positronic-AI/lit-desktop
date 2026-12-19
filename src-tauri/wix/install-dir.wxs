@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The MSI installs for the whole computer, but it remembers its folder in the
+  CURRENT USER's registry (Software\<maker>\<product>, which the per-user
+  setup.exe writes too). So on a computer where one account once ran the
+  setup.exe, the MSI run from that account installed "for everyone" into that
+  account's own AppData folder, and no other account could start the app
+  (Windows test machine, 2026-12-18: installed from the admin account, the
+  person's own account got "cannot find lit-desktop.exe").
+
+  A remembered folder under a user profile is therefore not followed: the
+  install goes to Program Files.
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <SetProperty Id="INSTALLDIR" Action="LitInstallDirForEveryone"
+                 Value="[ProgramFiles64Folder][ProductName]\"
+                 Before="CostFinalize" Sequence="both"><![CDATA[(INSTALLDIR ~<< LocalAppDataFolder) OR (INSTALLDIR ~<< AppDataFolder)]]></SetProperty>
+    <DirectoryRef Id="INSTALLDIR">
+      <!-- Referenced from tauri.conf.json so this fragment is linked in. -->
+      <Component Id="LitInstallDirForEveryoneMarker" Guid="6C0B6B5E-6F0B-4E0E-9C55-3F3A6B1D7A21">
+        <RegistryValue Root="HKLM" Key="Software\[Manufacturer]\[ProductName]" Name="InstalledForEveryone"
+                       Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+  </Fragment>
+</Wix>
